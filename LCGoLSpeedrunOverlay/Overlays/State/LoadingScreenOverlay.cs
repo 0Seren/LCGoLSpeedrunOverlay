@@ -2,6 +2,7 @@
 using System.Drawing;
 using LCGoLOverlayProcess.Game;
 using LCGoLOverlayProcess.Helpers;
+using LCGoLSpeedrunOverlay.Shared.Enums;
 using SharpDX.Direct3D9;
 
 namespace LCGoLOverlayProcess.Overlays.State

@@ -1,9 +1,10 @@
-﻿using System;
+﻿using LCGoLSpeedrunOverlay.Shared.Enums;
+using System;
 
 namespace LCGoLOverlayProcess.Game
 {
     //TODO: Use A Custom Source Generator to build GameInfoSnapShot dynamically.
-    public class GameInfoSnapShot
+    internal class GameInfoSnapShot
     {
         public GameInfoSnapShot(GameInfo gameInfo)
         {

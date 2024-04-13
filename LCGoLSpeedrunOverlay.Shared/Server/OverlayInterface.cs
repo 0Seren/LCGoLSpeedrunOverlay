@@ -1,7 +1,7 @@
-﻿using LCGoLOverlayProcess.Game;
+﻿using LCGoLSpeedrunOverlay.Shared.Enums;
 using System;
 
-namespace LCGoLOverlayProcess.Server
+namespace LCGoLSpeedrunOverlay.Shared.Server
 {
     [Serializable]
     public delegate void DisconnectedEvent();

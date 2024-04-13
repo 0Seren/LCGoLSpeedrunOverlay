@@ -3,12 +3,12 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
-using LCGoLOverlayProcess.Server;
+using LCGoLSpeedrunOverlay.Shared.Server;
 using WinOSExtensions.Extensions;
 
 namespace LCGoLOverlayProcess.Helpers
 {
-    public class LiveSplitHelper
+    internal class LiveSplitHelper
     {
         private readonly Process _liveSplitProcess;
         private readonly object _windowBitmapLock = new object();

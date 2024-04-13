@@ -1,4 +1,5 @@
-﻿using System;
+﻿using LCGoLSpeedrunOverlay.Shared.Server;
+using System;
 
 namespace LCGoLOverlayProcess.Server
 {

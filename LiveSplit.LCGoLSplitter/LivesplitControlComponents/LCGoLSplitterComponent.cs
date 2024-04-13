@@ -3,16 +3,16 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.Remoting;
 using System.Runtime.Remoting.Channels.Ipc;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
 using EasyHook;
-using LCGoLOverlayProcess;
-using LCGoLOverlayProcess.Game;
-using LCGoLOverlayProcess.Server;
+using LCGoLSpeedrunOverlay.Public;
+using LCGoLSpeedrunOverlay.Shared.Constants;
+using LCGoLSpeedrunOverlay.Shared.Enums;
+using LCGoLSpeedrunOverlay.Shared.Server;
 using LiveSplit.Model;
 using LiveSplit.UI;
 using LiveSplit.UI.Components;
@@ -29,7 +29,6 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
         private OverlayInterface _overlayInterface;
         private IpcServerChannel _overlayServer;
 
-        private DateTime _lastSplit;
         private string _currentAreaCode;
         private GameLevel _currentLevel;
         private GameState _previousGameState;
@@ -54,7 +53,6 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
             _lcgolProcess = null;
             _overlayServer = null;
 
-            _lastSplit = DateTime.MinValue;
             _currentAreaCode = null;
             _currentLevel = GameLevel.None;
             _previousGameState = GameState.Other;
@@ -99,7 +97,7 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
 
         private void PerformSetup()
         {
-            _lcgolProcess = GetProcesses().FirstOrDefault(p => "Lara Croft and the Guardian of Light".Equals(p.GetApplicationName(), StringComparison.OrdinalIgnoreCase));
+            _lcgolProcess = GetProcesses().FirstOrDefault(p => LocalConstants.ProcessName.Equals(p.GetApplicationName(), StringComparison.OrdinalIgnoreCase));
             if (_lcgolProcess is null)
                 return;
 
@@ -108,7 +106,7 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
             string channelName = null;
             _overlayServer = RemoteHooking.IpcCreateServer(ref channelName, WellKnownObjectMode.Singleton, _overlayInterface);
 
-            string injectionLibraryPath1 = Assembly.GetAssembly(typeof(InjectionEntryPoint)).Location;
+            string injectionLibraryPath1 = OverlayAssmebly.Location;
 
             string injectionLibraryPath2 = Path.Combine(Directory.GetParent(injectionLibraryPath1).FullName, Path.GetFileName(injectionLibraryPath1));
 
@@ -206,11 +204,7 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
         {
             if (currentGameState == GameState.InEndScreen)
             {
-                if (!(DateTime.Now - _lastSplit < TimeSpan.FromSeconds(10.0)))
-                {
-                    _lastSplit = DateTime.Now;
                     _timer.Split();
-                }
             }
         }
 

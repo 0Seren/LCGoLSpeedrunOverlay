@@ -2,6 +2,7 @@
 using LCGoLOverlayProcess.Helpers;
 using LCGoLOverlayProcess.Overlays.Global;
 using LCGoLOverlayProcess.Overlays.State;
+using LCGoLSpeedrunOverlay.Shared.Enums;
 using SharpDX.Direct3D9;
 using System.Collections.Concurrent;
 

@@ -3,13 +3,14 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
-using LCGoLOverlayProcess.Server;
+using LCGoLSpeedrunOverlay.Shared.Enums;
+using LCGoLSpeedrunOverlay.Shared.Server;
 using LiveSplit.ComponentUtil;
 
 namespace LCGoLOverlayProcess.Game
 {
     // TODO: GameInfo needs a way to hold previous values (i.e. GameTime.Old vs OldGameTime). Maybe make Interface with current/old values?
-    public class GameInfo : MemoryWatcherList
+    internal class GameInfo : MemoryWatcherList
     {
         private const string _lcgolEXEBase = "lcgol.exe";
         private readonly Process _lcgolProcess;
@@ -49,7 +50,7 @@ namespace LCGoLOverlayProcess.Game
             AddRange(memoryWatchers);
 
             ValidVSyncSettings = new InformationHolder<bool>(CurrentValidVSyncSettings);
-            Level = new InformationHolder<GameLevel>(() => (GameLevel)LevelId.Current, Game.GameLevel.None, Game.GameLevel.None);
+            Level = new InformationHolder<GameLevel>(() => (GameLevel)LevelId.Current, GameLevel.None, GameLevel.None);
             GameTime = new InformationHolder<TimeSpan>(() => TimeSpan.FromMilliseconds(_gameTime.Current));
             State = new InformationHolder<GameState>(CurrentGameState, GameState.Other, GameState.Other);
 

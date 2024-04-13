@@ -3,13 +3,13 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using LCGoLOverlayProcess.Server;
 using WinOSExtensions.Extensions;
 using WinOSExtensions.DLLWrappers;
 using System.Threading;
-using LCGoLOverlayProcess.Game;
-using System.Reflection;
-using LCGoLOverlayProcess;
+using LCGoLSpeedrunOverlay.Shared.Enums;
+using LCGoLSpeedrunOverlay.Shared.Server;
+using LCGoLSpeedrunOverlay.Shared.Constants;
+using LCGoLSpeedrunOverlay.Public;
 
 namespace LCGoLInjector
 {
@@ -38,7 +38,7 @@ namespace LCGoLInjector
             string channelName = null;
             var overlayServer = RemoteHooking.IpcCreateServer(ref channelName, System.Runtime.Remoting.WellKnownObjectMode.Singleton, overlayInterface);
 
-            string injectionLibPath = Assembly.GetAssembly(typeof(InjectionEntryPoint)).Location;
+            string injectionLibPath = OverlayAssmebly.Location;
             Console.WriteLine($"Looking to inject: {injectionLibPath}");
 
             try
@@ -82,7 +82,7 @@ namespace LCGoLInjector
             Process lcGoLProc = null;
             while (lcGoLProc is null)
             {
-                lcGoLProc = GetProcesses().FirstOrDefault(p => "Lara Croft and the Guardian of Light".Equals(p.GetApplicationName(), StringComparison.OrdinalIgnoreCase));
+                lcGoLProc = GetProcesses().FirstOrDefault(p => LocalConstants.ProcessName.Equals(p.GetApplicationName(), StringComparison.OrdinalIgnoreCase));
                 Thread.Sleep(150);
             }
             return lcGoLProc;

@@ -2,7 +2,7 @@
 // ReSharper disable UnusedMember.Global
 namespace LCGoLOverlayProcess.Helpers
 {
-    public enum Direct3DDevice9FunctionOrdinals : short
+    internal enum Direct3DDevice9FunctionOrdinals : short
     {
         QueryInterface = 0,
         AddRef = 1,

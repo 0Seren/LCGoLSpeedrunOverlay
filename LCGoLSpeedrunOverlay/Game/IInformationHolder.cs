@@ -1,6 +1,6 @@
 ﻿namespace LCGoLOverlayProcess.Game
 {
-    public interface IInformationHolder
+    internal interface IInformationHolder
     {
         void Update();
     }

@@ -3,7 +3,7 @@ using LiveSplit.ComponentUtil;
 
 namespace LCGoLOverlayProcess.Game
 {
-    public class InformationHolder<T> : IInformationHolder
+    internal class InformationHolder<T> : IInformationHolder
     {
         private readonly Func<T> _getNewValue;
 
@@ -37,7 +37,7 @@ namespace LCGoLOverlayProcess.Game
         }
     }
 
-    public static class InformationHolder
+    internal static class InformationHolder
     {
         public static InformationHolder<string> FromMemoryWatcher(StringWatcher memoryWatcher)
         {

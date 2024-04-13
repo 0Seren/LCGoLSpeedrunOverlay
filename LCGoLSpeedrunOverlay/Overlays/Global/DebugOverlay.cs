@@ -1,5 +1,6 @@
 ﻿using LCGoLOverlayProcess.Game;
 using LCGoLOverlayProcess.Helpers;
+using LCGoLSpeedrunOverlay.Shared.Enums;
 using SharpDX.Direct3D9;
 using System;
 using System.Linq;
@@ -7,7 +8,7 @@ using WinOSExtensions.Extensions;
 
 namespace LCGoLOverlayProcess.Overlays.Global
 {
-    class DebugOverlay : IOverlay
+    internal class DebugOverlay : IOverlay
     {
         private const int _lineSpacing = 36;
         private static readonly SharpDX.ColorBGRA _white = new SharpDX.ColorBGRA(255, 255, 255, 255);

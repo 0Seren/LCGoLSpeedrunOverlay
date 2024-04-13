@@ -55,6 +55,18 @@
   <ItemGroup>
     <Compile Include="LiveSplitControlComponents\LCGoLSplitterComponent.cs" />
     <Compile Include="LiveSplitControlComponents\LCGoLSplitterFactory.cs" />
+    <Compile Include="LiveSplitControlComponents\LCGoLSplitterSettings\LCGoLSplitterSettingsForm.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="LiveSplitControlComponents\LCGoLSplitterSettings\LCGoLSplitterSettingsForm.Designer.cs">
+      <DependentUpon>LCGoLSplitterSettingsForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="LiveSplitControlComponents\LCGoLSplitterSettings\LCGoLSplitterSettingsProfileForm.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="LiveSplitControlComponents\LCGoLSplitterSettings\LCGoLSplitterSettingsProfileForm.Designer.cs">
+      <DependentUpon>LCGoLSplitterSettingsProfileForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="LogForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -62,6 +74,10 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\LCGoLSpeedrunOverlay.Shared\LCGoLSpeedrunOverlay.Shared.csproj">
+      <Project>{97fc961f-5472-4994-8036-b5ce79ef37bb}</Project>
+      <Name>LCGoLSpeedrunOverlay.Shared</Name>
+    </ProjectReference>
     <ProjectReference Include="..\LCGoLSpeedrunOverlay\LCGoLSpeedrunOverlay.csproj">
       <Project>{65fc43cb-134e-4f87-9f61-d8e25b6f2fd1}</Project>
       <Name>LCGoLSpeedrunOverlay</Name>
@@ -94,8 +110,14 @@
   <ItemGroup>
     <None Include="packages.config" />
   </ItemGroup>
+  <ItemGroup />
   <ItemGroup>
-    <Folder Include="UI\" />
+    <EmbeddedResource Include="LiveSplitControlComponents\LCGoLSplitterSettings\LCGoLSplitterSettingsForm.resx">
+      <DependentUpon>LCGoLSplitterSettingsForm.cs</DependentUpon>
+    </EmbeddedResource>
+    <EmbeddedResource Include="LiveSplitControlComponents\LCGoLSplitterSettings\LCGoLSplitterSettingsProfileForm.resx">
+      <DependentUpon>LCGoLSplitterSettingsProfileForm.cs</DependentUpon>
+    </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>

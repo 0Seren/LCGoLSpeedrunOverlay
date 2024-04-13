@@ -1,4 +1,4 @@
-﻿namespace LCGoLOverlayProcess.Game
+﻿namespace LCGoLSpeedrunOverlay.Shared.Enums
 {
     public enum GameLevel
     {

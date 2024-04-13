@@ -6,7 +6,7 @@ using System.Drawing;
 
 namespace LCGoLOverlayProcess.Overlays.Global
 {
-    class ValidVSyncSettingsOverlay : IOverlay
+    internal class ValidVSyncSettingsOverlay : IOverlay
     {
         private readonly string _vsyncStatusSpriteName = $"{nameof(ValidVSyncSettingsOverlay)}|{nameof(_vsyncStatusSpriteName)}|{Guid.NewGuid():X}";
         private readonly string _validVsyncTextureName = $"{nameof(ValidVSyncSettingsOverlay)}|{nameof(_validVsyncTextureName)}|{Guid.NewGuid():X}";

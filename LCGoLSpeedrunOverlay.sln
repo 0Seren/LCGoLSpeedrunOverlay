@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 16
-VisualStudioVersion = 16.0.33130.400
+VisualStudioVersion = 16.0.33801.447
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LiveSplit.LCGoLSplitter", "LiveSplit.LCGoLSplitter\LiveSplit.LCGoLSplitter.csproj", "{0AB62B68-4DCC-4ED1-ABF7-0020611A5B28}"
 EndProject
@@ -10,6 +10,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LCGoLSpeedrunOverlay", "LCGoLSpeedrunOverlay\LCGoLSpeedrunOverlay.csproj", "{65FC43CB-134E-4F87-9F61-D8E25B6F2FD1}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LCGoLOverlayConsoleInjector", "LCGoLOverlayInjector\LCGoLOverlayConsoleInjector.csproj", "{CAE13663-333A-42B8-97CC-148006C2D49A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LCGoLSpeedrunOverlay.Shared", "LCGoLSpeedrunOverlay.Shared\LCGoLSpeedrunOverlay.Shared.csproj", "{97FC961F-5472-4994-8036-B5CE79EF37BB}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -33,6 +35,10 @@ Global
 		{CAE13663-333A-42B8-97CC-148006C2D49A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{CAE13663-333A-42B8-97CC-148006C2D49A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{CAE13663-333A-42B8-97CC-148006C2D49A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{97FC961F-5472-4994-8036-B5CE79EF37BB}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{97FC961F-5472-4994-8036-B5CE79EF37BB}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{97FC961F-5472-4994-8036-B5CE79EF37BB}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{97FC961F-5472-4994-8036-B5CE79EF37BB}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

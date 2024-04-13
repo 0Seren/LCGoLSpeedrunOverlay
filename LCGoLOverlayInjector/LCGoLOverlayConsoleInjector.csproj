@@ -55,6 +55,10 @@
     <None Include="packages.config" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\LCGoLSpeedrunOverlay.Shared\LCGoLSpeedrunOverlay.Shared.csproj">
+      <Project>{97fc961f-5472-4994-8036-b5ce79ef37bb}</Project>
+      <Name>LCGoLSpeedrunOverlay.Shared</Name>
+    </ProjectReference>
     <ProjectReference Include="..\LCGoLSpeedrunOverlay\LCGoLSpeedrunOverlay.csproj">
       <Project>{65fc43cb-134e-4f87-9f61-d8e25b6f2fd1}</Project>
       <Name>LCGoLSpeedrunOverlay</Name>

@@ -16,11 +16,12 @@ using System.Runtime.Remoting.Channels;
 using System.Collections;
 using System.Threading;
 using System.Threading.Tasks;
+using LCGoLSpeedrunOverlay.Shared.Server;
 
-namespace LCGoLOverlayProcess
+namespace LCGoLOverlayProcess.Public
 {
     // ReSharper disable once UnusedType.Global
-    public class InjectionEntryPoint : IEntryPoint
+    internal class EntryPoint
     {
         /// <summary>
         /// Bi-Directional communication with the injector.
@@ -48,7 +49,7 @@ namespace LCGoLOverlayProcess
         /// <param name="context">Some context information about the environment in which this method is invoked.</param>
         /// <param name="channelName">The IPC Channel Name for communication.</param>
         /// <param name="lcGoLProcessId">The LCGoL Process Id.</param>
-        public InjectionEntryPoint(IContext context, string channelName, int lcGoLProcessId)
+        public EntryPoint(IContext context, string channelName, int lcGoLProcessId)
         {
             Debug.WriteLine($"{_debugPrefix} Constructor called.");
 
@@ -62,32 +63,18 @@ namespace LCGoLOverlayProcess
             _overlayInterface.Ping();
 
             // Attempt to create a IpcServerChannel so that any event handlers on the client will function correctly (bi-directional ipc)
-            IDictionary properties = new Hashtable
-            {
-                ["name"] = channelName,
-                ["portName"] = channelName + Guid.NewGuid().ToString("N")
-            };
-
-            var binaryProv = new BinaryServerFormatterSinkProvider
-            {
-                TypeFilterLevel = System.Runtime.Serialization.Formatters.TypeFilterLevel.Full
-            };
-
-            Debug.WriteLine($"{_debugPrefix} Creating two way IpcServerChannel with name: {properties["name"]} and portName: {properties["portName"]}...");
-            _clientServerChannel = new IpcServerChannel(properties, binaryProv);
+            _clientServerChannel = GetClientServerChannel(channelName);
             ChannelServices.RegisterChannel(_clientServerChannel, false);
 
             // Setup "global" variables
             Debug.WriteLine($"{_debugPrefix} Building overlay objects...");
+
             _lcgolProcess = Process.GetProcessById(lcGoLProcessId);
             _injectorProcess = Process.GetProcessById(context.HostPID);
             _lcgolInfo = new GameInfo(_lcgolProcess, _overlayInterface);
             _liveSplitHelper = new LiveSplitHelper(_injectorProcess, _overlayInterface, _cancellationTokenSource.Token);
-
             _overlay = new LCGoLOverlay(_liveSplitHelper);
         }
-
-#pragma warning disable IDE0060 // Remove unused parameter
 
         /// <summary>
         /// Run immediately after injection.
@@ -101,75 +88,27 @@ namespace LCGoLOverlayProcess
         public void Run(IContext context, string channelName, int lcGoLProcessId)
         {
             Debug.WriteLine($"{_debugPrefix} Run started.");
-            // When not using GAC there can be issues with remoting assemblies resolving correctly
-            // this is a workaround that ensures that the current assembly is correctly associated
-            AppDomain currentDomain = AppDomain.CurrentDomain;
-            currentDomain.AssemblyResolve += (sender, args) =>
-            {
-                var type = GetType();
-
-                Debug.WriteLine($"{_debugPrefix} This Assembly.FullName: {type.Assembly.FullName}. args.Name: {args.Name}.");
-                return type.Assembly.FullName == args.Name ? type.Assembly : null;
-            };
+            FixAssemblyResolution();
 
             // Report Installed
             _overlayInterface.IsInstalled(GetCurrentProcessId());
 
             try
             {
-                // Get d3d9 device addresses
-                var d3d9FunctionAddresses = GetD3D9VTableAddresses();
-
-                // Install Hook(s) to EndScene.
-                var endSceneHook = LocalHook.Create(
-                                                d3d9FunctionAddresses[(int)Direct3DDevice9FunctionOrdinals.EndScene],   // EndScene Function Address
-                                                new EndSceneDelegate(EndSceneHook),                             // Our delegate/function to hook
-                                                this
-                                            );
-
-                var resetHook = LocalHook.Create(
-                                                d3d9FunctionAddresses[(int)Direct3DDevice9FunctionOrdinals.Reset],   // Reset Function Address
-                                                new ResetDelegate(ResetHook),                             // Our delegate/function to hook
-                                                this
-                                            );
-
-                // Activate hooks
-                endSceneHook.ThreadACL.SetExclusiveACL(new int[1]);
-                resetHook.ThreadACL.SetExclusiveACL(new int[1]);
-
-                // Report Hooks Installed
-                _overlayInterface.SendMessage("EndScene Hook Installed");
-
-                _overlayInterface.SendMessage($"Context's Process: {_injectorProcess.Id}:{_injectorProcess.GetApplicationName()}");
-                _overlayInterface.SendMessage($"LCGOL Process:     {_lcgolProcess.Id}:{_lcgolProcess.GetApplicationName()}");
-
-
-                _overlayInterface.Disconnected += _clientEventProxy.DisconnectedProxyHandler;
-
-                // Important Note:
-                // accessing the _interface from within a _clientEventProxy event handler must always
-                // be done on a different thread otherwise it will cause a deadlock
-                _clientEventProxy.Disconnected += () =>
-                {
-                    // We can now signal the exit of the Run method
-                    _cancellationTokenSource.Cancel();
-                };
-
-                StartCheckHostIsAliveThread();
-
-                _cancellationTokenSource.Token.WaitHandle.WaitOne();
-
-                StopCheckHostIsAliveThread();
+                CreateHooks(out LocalHook endSceneHook, out LocalHook resetHook);
+                RunUntilStopRequestedOrDisconnected();
 
                 // Stop Injection if main thread ends
                 endSceneHook.Dispose();
                 resetHook.Dispose();
                 SharpDxResourceManager.Reset();
                 LocalHook.Release();
-            } catch (Exception e)
+            }
+            catch (Exception e)
             {
                 _overlayInterface.ReportException(e);
-            } finally
+            }
+            finally
             {
                 try
                 {
@@ -188,8 +127,87 @@ namespace LCGoLOverlayProcess
                 Thread.Sleep(100);
             }
         }
-        
-#pragma warning restore IDE0060 // Remove unused parameter
+
+        private void FixAssemblyResolution()
+        {
+            // When not using GAC there can be issues with remoting assemblies resolving correctly
+            // this is a workaround that ensures that the current assembly is correctly associated
+            AppDomain currentDomain = AppDomain.CurrentDomain;
+            currentDomain.AssemblyResolve += (sender, args) =>
+            {
+                var type = GetType();
+
+                Debug.WriteLine($"{_debugPrefix} This Assembly.FullName: {type.Assembly.FullName}. args.Name: {args.Name}.");
+                return type.Assembly.FullName == args.Name ? type.Assembly : null;
+            };
+        }
+
+        private IpcServerChannel GetClientServerChannel(string channelName)
+        {
+            IDictionary properties = new Hashtable
+            {
+                ["name"] = channelName,
+                ["portName"] = channelName + Guid.NewGuid().ToString("N")
+            };
+
+            var binaryProv = new BinaryServerFormatterSinkProvider
+            {
+                TypeFilterLevel = System.Runtime.Serialization.Formatters.TypeFilterLevel.Full
+            };
+
+            Debug.WriteLine($"{_debugPrefix} Creating two way IpcServerChannel with name: {properties["name"]} and portName: {properties["portName"]}...");
+
+            return new IpcServerChannel(properties, binaryProv);
+        }
+
+        private void CreateHooks(out LocalHook endSceneHook, out LocalHook resetHook)
+        {
+            // Get d3d9 device addresses
+            var d3d9FunctionAddresses = GetD3D9VTableAddresses();
+
+            // Install Hook(s) to EndScene.
+            endSceneHook = LocalHook.Create(
+                                            d3d9FunctionAddresses[(int)Direct3DDevice9FunctionOrdinals.EndScene],   // EndScene Function Address
+                                            new EndSceneDelegate(EndSceneHook),                             // Our delegate/function to hook
+                                            this
+                                        );
+            resetHook = LocalHook.Create(
+                                            d3d9FunctionAddresses[(int)Direct3DDevice9FunctionOrdinals.Reset],   // Reset Function Address
+                                            new ResetDelegate(ResetHook),                             // Our delegate/function to hook
+                                            this
+                                        );
+
+            // Activate hooks
+            endSceneHook.ThreadACL.SetExclusiveACL(new int[1]);
+            resetHook.ThreadACL.SetExclusiveACL(new int[1]);
+
+            // Report Hooks Installed
+            _overlayInterface.SendMessage("EndScene Hook Installed");
+
+            _overlayInterface.SendMessage($"Context's Process: {_injectorProcess.Id}:{_injectorProcess.GetApplicationName()}");
+            _overlayInterface.SendMessage($"LCGOL Process:     {_lcgolProcess.Id}:{_lcgolProcess.GetApplicationName()}");
+        }
+
+        private void RunUntilStopRequestedOrDisconnected()
+        {
+            _overlayInterface.Disconnected += _clientEventProxy.DisconnectedProxyHandler;
+
+            // Important Note:
+            // accessing the _interface from within a _clientEventProxy event handler must always
+            // be done on a different thread otherwise it will cause a deadlock
+            _clientEventProxy.Disconnected += () =>
+            {
+                // We can now signal the exit of the Run method
+                _cancellationTokenSource.Cancel();
+            };
+
+            StartCheckHostIsAliveThread();
+
+            _cancellationTokenSource.Token.WaitHandle.WaitOne();
+
+            StopCheckHostIsAliveThread();
+        }
+
 
         /// <summary>
         /// This method is what is hooked onto the D3D9 EndScene Function.
@@ -286,10 +304,10 @@ namespace LCGoLOverlayProcess
                 {
                     while (!_cancellationTokenSource.Token.IsCancellationRequested)
                     {
-                        // Monitor for messages to send every 1/2 second
-                        Thread.Sleep(500);
-
                         _overlayInterface.Ping();
+
+                        // Monitor for messages to send every 1/2 second
+                        _cancellationTokenSource.Token.WaitHandle.WaitOne(500);
                     }
                 }
                 catch

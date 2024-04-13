@@ -80,6 +80,7 @@
             this.pauseTimerOnEndScreensChkBx.TabIndex = 0;
             this.pauseTimerOnEndScreensChkBx.Text = "Pause Timer On End Screens";
             this.pauseTimerOnEndScreensChkBx.UseVisualStyleBackColor = true;
+            this.pauseTimerOnEndScreensChkBx.CheckedChanged += new System.EventHandler(this.pauseTimerOnEndScreensChkBx_CheckedChanged);
             // 
             // displayInGameDebugInfoChkBx
             // 
@@ -91,6 +92,7 @@
             this.displayInGameDebugInfoChkBx.TabIndex = 1;
             this.displayInGameDebugInfoChkBx.Text = "Embed Debug Info In Game (Always)";
             this.displayInGameDebugInfoChkBx.UseVisualStyleBackColor = true;
+            this.displayInGameDebugInfoChkBx.CheckedChanged += new System.EventHandler(this.displayInGameDebugInfoChkBx_CheckedChanged);
             // 
             // embedInGameSplitsChkBx
             // 
@@ -104,18 +106,19 @@
             this.embedInGameSplitsChkBx.TabIndex = 2;
             this.embedInGameSplitsChkBx.Text = "Embed Splits In Game During Loading and End Screen Scenes";
             this.embedInGameSplitsChkBx.UseVisualStyleBackColor = true;
+            this.embedInGameSplitsChkBx.CheckedChanged += new System.EventHandler(this.embedInGameSplitsChkBx_CheckedChanged);
             // 
             // restartTimerOnLevelStartChkBx
             // 
             this.restartTimerOnLevelStartChkBx.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
             this.restartTimerOnLevelStartChkBx.AutoSize = true;
-            this.restartTimerOnLevelStartChkBx.Enabled = false;
             this.restartTimerOnLevelStartChkBx.Location = new System.Drawing.Point(3, 126);
             this.restartTimerOnLevelStartChkBx.Name = "restartTimerOnLevelStartChkBx";
             this.restartTimerOnLevelStartChkBx.Size = new System.Drawing.Size(341, 17);
             this.restartTimerOnLevelStartChkBx.TabIndex = 4;
             this.restartTimerOnLevelStartChkBx.Text = "Restart Timer On Level Start";
             this.restartTimerOnLevelStartChkBx.UseVisualStyleBackColor = true;
+            this.restartTimerOnLevelStartChkBx.CheckedChanged += new System.EventHandler(this.restartTimerOnLevelStartChkBx_CheckedChanged);
             // 
             // splitBeforeAfterEndScreenTopLevelTablePanel
             // 

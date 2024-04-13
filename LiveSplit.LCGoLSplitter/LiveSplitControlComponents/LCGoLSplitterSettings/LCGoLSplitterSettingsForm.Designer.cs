@@ -34,15 +34,8 @@
             this.newTabNameLabel = new System.Windows.Forms.Label();
             this.addTabBtn = new System.Windows.Forms.Button();
             this.settingsProfileTabControl = new System.Windows.Forms.TabControl();
-            this.anyNGPTabPage = new System.Windows.Forms.TabPage();
-            this.innerProfileTabTablePanel = new System.Windows.Forms.TableLayoutPanel();
-            this.deleteSettingsProfileBtn = new System.Windows.Forms.Button();
-            this.lcgolSplitterSettingsProfileForm = new LiveSplit.LCGoLSplitter.LiveSplitControlComponents.LCGoLSplitterSettings.LCGoLSplitterSettingsProfileForm();
             this.topLevelTablePanel.SuspendLayout();
             this.addTabTablePanel.SuspendLayout();
-            this.settingsProfileTabControl.SuspendLayout();
-            this.anyNGPTabPage.SuspendLayout();
-            this.innerProfileTabTablePanel.SuspendLayout();
             this.SuspendLayout();
             // 
             // topLevelTablePanel
@@ -112,81 +105,26 @@
             // 
             // settingsProfileTabControl
             // 
-            this.settingsProfileTabControl.Controls.Add(this.anyNGPTabPage);
             this.settingsProfileTabControl.Location = new System.Drawing.Point(3, 51);
             this.settingsProfileTabControl.Name = "settingsProfileTabControl";
             this.settingsProfileTabControl.SelectedIndex = 0;
             this.settingsProfileTabControl.Size = new System.Drawing.Size(500, 260);
-            this.settingsProfileTabControl.TabIndex = 1;
+            this.settingsProfileTabControl.TabIndex = 0;
             // 
-            // anyNGPTabPage
-            // 
-            this.anyNGPTabPage.Controls.Add(this.innerProfileTabTablePanel);
-            this.anyNGPTabPage.Location = new System.Drawing.Point(4, 22);
-            this.anyNGPTabPage.Name = "anyNGPTabPage";
-            this.anyNGPTabPage.Padding = new System.Windows.Forms.Padding(3);
-            this.anyNGPTabPage.Size = new System.Drawing.Size(492, 234);
-            this.anyNGPTabPage.TabIndex = 0;
-            this.anyNGPTabPage.Text = "Any% NG+";
-            this.anyNGPTabPage.UseVisualStyleBackColor = true;
-            // 
-            // innerProfileTabTablePanel
-            // 
-            this.innerProfileTabTablePanel.AutoSize = true;
-            this.innerProfileTabTablePanel.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            this.innerProfileTabTablePanel.ColumnCount = 1;
-            this.innerProfileTabTablePanel.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle());
-            this.innerProfileTabTablePanel.Controls.Add(this.deleteSettingsProfileBtn, 0, 1);
-            this.innerProfileTabTablePanel.Controls.Add(this.lcgolSplitterSettingsProfileForm, 0, 0);
-            this.innerProfileTabTablePanel.Location = new System.Drawing.Point(2, 0);
-            this.innerProfileTabTablePanel.Name = "innerProfileTabTablePanel";
-            this.innerProfileTabTablePanel.RowCount = 2;
-            this.innerProfileTabTablePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-            this.innerProfileTabTablePanel.RowStyles.Add(new System.Windows.Forms.RowStyle());
-            this.innerProfileTabTablePanel.Size = new System.Drawing.Size(490, 230);
-            this.innerProfileTabTablePanel.TabIndex = 0;
-            // 
-            // deleteSettingsProfileBtn
-            // 
-            this.deleteSettingsProfileBtn.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this.deleteSettingsProfileBtn.ForeColor = System.Drawing.Color.Red;
-            this.deleteSettingsProfileBtn.Location = new System.Drawing.Point(3, 204);
-            this.deleteSettingsProfileBtn.Name = "deleteSettingsProfileBtn";
-            this.deleteSettingsProfileBtn.Size = new System.Drawing.Size(484, 23);
-            this.deleteSettingsProfileBtn.TabIndex = 0;
-            this.deleteSettingsProfileBtn.Text = "Delete Settings Profile";
-            this.deleteSettingsProfileBtn.UseVisualStyleBackColor = true;
-            this.deleteSettingsProfileBtn.Click += new System.EventHandler(this.deleteSettingsProfileBtn_Click);
-            // 
-            // lcgolSplitterSettingsProfileForm
-            // 
-            this.lcgolSplitterSettingsProfileForm.AutoSize = true;
-            this.lcgolSplitterSettingsProfileForm.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
-            this.lcgolSplitterSettingsProfileForm.LiveSplitProfileSettings = null;
-            this.lcgolSplitterSettingsProfileForm.Location = new System.Drawing.Point(3, 3);
-            this.lcgolSplitterSettingsProfileForm.Name = "lcgolSplitterSettingsProfileForm";
-            this.lcgolSplitterSettingsProfileForm.Size = new System.Drawing.Size(350, 195);
-            this.lcgolSplitterSettingsProfileForm.TabIndex = 1;
-            // 
-            // LCGoLSplitterSettingsForm
+            // LCGoLSplitterSettings
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.AutoSize = true;
             this.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             this.Controls.Add(this.topLevelTablePanel);
-            this.Name = "LCGoLSplitterSettingsForm";
+            this.Name = "LCGoLSplitterSettings";
             this.Size = new System.Drawing.Size(512, 320);
             this.Load += new System.EventHandler(this.LCGoLSplitterSettingsForm_Load);
             this.topLevelTablePanel.ResumeLayout(false);
             this.topLevelTablePanel.PerformLayout();
             this.addTabTablePanel.ResumeLayout(false);
             this.addTabTablePanel.PerformLayout();
-            this.settingsProfileTabControl.ResumeLayout(false);
-            this.anyNGPTabPage.ResumeLayout(false);
-            this.anyNGPTabPage.PerformLayout();
-            this.innerProfileTabTablePanel.ResumeLayout(false);
-            this.innerProfileTabTablePanel.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -200,9 +138,5 @@
         private System.Windows.Forms.Label newTabNameLabel;
         private System.Windows.Forms.Button addTabBtn;
         private System.Windows.Forms.TabControl settingsProfileTabControl;
-        private System.Windows.Forms.TabPage anyNGPTabPage;
-        private System.Windows.Forms.TableLayoutPanel innerProfileTabTablePanel;
-        private System.Windows.Forms.Button deleteSettingsProfileBtn;
-        private LCGoLSplitterSettingsProfileForm lcgolSplitterSettingsProfileForm;
     }
 }

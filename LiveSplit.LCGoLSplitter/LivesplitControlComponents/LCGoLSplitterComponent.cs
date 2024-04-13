@@ -13,6 +13,7 @@ using LCGoLSpeedrunOverlay.Public;
 using LCGoLSpeedrunOverlay.Shared.Constants;
 using LCGoLSpeedrunOverlay.Shared.Enums;
 using LCGoLSpeedrunOverlay.Shared.Server;
+using LiveSplit.LCGoLSplitter.LiveSplitControlComponents.LCGoLSplitterSettings;
 using LiveSplit.Model;
 using LiveSplit.UI;
 using LiveSplit.UI.Components;
@@ -23,6 +24,8 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
     class LCGoLSplitterComponent : LogicComponent
     {
         public override string ComponentName => "Lara Croft: Guardian of Light - AutoSplitter Injector";
+
+        private LCGoLSplitterSettingsForm _settings;
         private TimerModel _timer;
 
         private Process _lcgolProcess;
@@ -39,6 +42,8 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
 
         public LCGoLSplitterComponent(LiveSplitState state)
         {
+            _settings = new LCGoLSplitterSettingsForm();
+
             _timer = new TimerModel() { CurrentState = state };
             _timer.CurrentState.OnStart += Timer_OnStart;
 
@@ -85,7 +90,7 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
                 PerformSetup();
             }
 
-            lock(_updateTimerLock)
+            lock (_updateTimerLock)
             {
                 _updateTimerRunning = false;
             }
@@ -140,17 +145,20 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
 
         public override XmlNode GetSettings(XmlDocument document)
         {
-            return document.CreateElement("Settings");
+            return _settings.GetSettings(document);
         }
 
         public override Control GetSettingsControl(LayoutMode mode)
         {
-            return null;
+            return _settings;
         }
 
         public override void SetSettings(XmlNode settings)
         {
+            _settings.SetSettings(settings);
         }
+
+        public int GetSettingsHashCode => _settings.GetSettingsHashCode();
 
         /// <summary>
         /// Gets all the running processes.
@@ -204,7 +212,7 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
         {
             if (currentGameState == GameState.InEndScreen)
             {
-                    _timer.Split();
+                _timer.Split();
             }
         }
 

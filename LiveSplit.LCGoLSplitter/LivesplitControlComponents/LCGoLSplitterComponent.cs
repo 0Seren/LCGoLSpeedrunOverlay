@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.Remoting;
+using System.Runtime.Remoting.Channels;
 using System.Runtime.Remoting.Channels.Ipc;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -86,7 +87,7 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
                 _lcgolProcess?.Dispose();
                 _lcgolProcess = null;
 
-                _overlayServer = null;
+                CloseOverlayServer();
                 PerformSetup();
             }
 
@@ -111,17 +112,20 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
             string channelName = null;
             _overlayServer = RemoteHooking.IpcCreateServer(ref channelName, WellKnownObjectMode.Singleton, _overlayInterface);
 
-            string injectionLibraryPath1 = OverlayAssmebly.Location;
-
-            string injectionLibraryPath2 = Path.Combine(Directory.GetParent(injectionLibraryPath1).FullName, Path.GetFileName(injectionLibraryPath1));
-
-            //string injectionLibraryPath = Assembly.GetAssembly(typeof(InjectionEntryPoint)).Location;
-            Debug.WriteLine($"LiveSplit.LCGoLSplitter: Looking to inject: {injectionLibraryPath2}");
-
             try
             {
+                // The game (and EasyHook's helper process) keep every file they load locked until they exit.
+                // Inject from a copy, so that the files in the LiveSplit folder are only ever locked by LiveSplit itself.
+                string overlayFileName = Path.GetFileName(OverlayAssmebly.Location);
+                string shadowDirectory = InjectionShadowCopy.Create(Path.GetDirectoryName(OverlayAssmebly.Location), overlayFileName);
+                string injectionLibraryPath = Path.Combine(shadowDirectory, overlayFileName);
+
+                // Makes EasyHook start its helper process (EasyHook32Svc.exe/EasyHook64Svc.exe) from the copy as well.
+                Config.DependencyPath = shadowDirectory;
+
+                Debug.WriteLine($"LiveSplit.LCGoLSplitter: Looking to inject: {injectionLibraryPath}");
                 Debug.WriteLine($"LiveSplit.LCGoLSplitter: Attempting to inject into process {_lcgolProcess.Id}.");
-                RemoteHooking.Inject(_lcgolProcess.Id, injectionLibraryPath2, injectionLibraryPath2, channelName, _lcgolProcess.Id);
+                RemoteHooking.Inject(_lcgolProcess.Id, injectionLibraryPath, injectionLibraryPath, channelName, _lcgolProcess.Id);
             }
             catch (Exception e)
             {
@@ -129,10 +133,32 @@ namespace LiveSplit.LCGoLSplitter.LiveSplitControlComponents
             }
         }
 
+        private void CloseOverlayServer()
+        {
+            if (_overlayServer is null)
+                return;
+
+            try
+            {
+                ChannelServices.UnregisterChannel(_overlayServer);
+            }
+            catch (Exception e)
+            {
+                Debug.WriteLine($"### LiveSplit.LCGoLSplitter: There was an error while closing the overlay server: {e}");
+            }
+
+            _overlayServer = null;
+        }
+
         public override void Dispose()
         {
-            _lcgolProcess?.Dispose();
             _updateTimer?.Dispose();
+
+            // Tell the injected overlay to remove its hooks, otherwise it keeps running until LiveSplit itself exits.
+            _overlayInterface.Disconnect();
+            CloseOverlayServer();
+
+            _lcgolProcess?.Dispose();
             _timer.CurrentState.OnStart -= Timer_OnStart;
             _overlayInterface.MessageArrived -= Event_MessageArrived;
             _overlayInterface.ExceptionOccurred -= Event_ExceptionOccured;

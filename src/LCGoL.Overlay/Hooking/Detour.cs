@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 
-namespace LCGoL.Overlay;
+using LCGoL.Overlay.Interop;
+
+namespace LCGoL.Overlay.Hooking;
 
 /// <summary>
 /// A 5 byte x86 jump hook. It moves the first instructions of a function into a trampoline, or follows

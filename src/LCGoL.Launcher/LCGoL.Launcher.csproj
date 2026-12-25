@@ -5,10 +5,6 @@
     <!-- 32-bit like the game, so kernel32 functions are at the same address in both processes. -->
     <RuntimeIdentifier>win-x86</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
-    <AssemblyName>LCGoL.Launcher</AssemblyName>
-    <RootNamespace>LCGoL.Launcher</RootNamespace>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 </Project>

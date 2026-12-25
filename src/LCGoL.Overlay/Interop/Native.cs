@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace LCGoL.Overlay;
+namespace LCGoL.Overlay.Interop;
 
 internal static unsafe partial class Native
 {
@@ -26,32 +26,18 @@ internal static unsafe partial class Native
 
     [LibraryImport("kernel32")]
     [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool ReadProcessMemory(nint process, nint address, void* buffer, nint size, nint* read);
-
-    [LibraryImport("d3d9")]
-    public static partial nint Direct3DCreate9(uint sdkVersion);
+    private static partial bool ReadProcessMemory(nint process, nint address, byte* buffer, nint size, nint* read);
 
     [LibraryImport("user32")]
     public static partial nint GetDesktopWindow();
 
     /// <summary>Reads our own process memory, returning false instead of crashing the game on a bad address.</summary>
-    public static bool TryRead<T>(nint address, out T value) where T : unmanaged
+    public static bool TryRead(nint address, Span<byte> buffer)
     {
-        T result = default;
-        nint read;
-        bool ok = ReadProcessMemory(GetCurrentProcess(), address, &result, sizeof(T), &read) && read == sizeof(T);
-        value = result;
-        return ok;
-    }
-
-    /// <summary>Writes over executable memory. The page stays executable so other threads can keep running it.</summary>
-    public static void WriteCode(nint address, ReadOnlySpan<byte> bytes)
-    {
-        if (!VirtualProtect(address, bytes.Length, PageExecuteReadWrite, out uint old))
-            throw new InvalidOperationException($"VirtualProtect failed at 0x{address:X8}");
-
-        bytes.CopyTo(new Span<byte>((void*)address, bytes.Length));
-        VirtualProtect(address, bytes.Length, old, out _);
-        FlushInstructionCache(GetCurrentProcess(), address, bytes.Length);
+        fixed (byte* destination = buffer)
+        {
+            nint read;
+            return ReadProcessMemory(GetCurrentProcess(), address, destination, buffer.Length, &read) && read == buffer.Length;
+        }
     }
 }

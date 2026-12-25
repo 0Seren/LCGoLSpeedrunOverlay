@@ -1,4 +1,4 @@
-namespace LCGoL.Overlay;
+namespace LCGoL.Overlay.Diagnostics;
 
 internal static class Log
 {

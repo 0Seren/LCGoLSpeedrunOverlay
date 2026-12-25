@@ -1,12 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- The native DLL that runs inside the game. -->
   <PropertyGroup>
     <TargetFramework>net11.0-windows</TargetFramework>
     <RuntimeIdentifier>win-x86</RuntimeIdentifier>
-    <AssemblyName>LCGoL.Overlay</AssemblyName>
-    <RootNamespace>LCGoL.Overlay</RootNamespace>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <PublishAot>true</PublishAot>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LCGoL.Core\LCGoL.Core.csproj" />
+  </ItemGroup>
 </Project>

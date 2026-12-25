@@ -1,28 +1,28 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using LCGoL.Overlay.Diagnostics;
+using LCGoL.Overlay.Hooking;
 
 namespace LCGoL.Overlay;
 
 /// <summary>Entry points the launcher runs on a new thread inside the game.</summary>
 internal static class Exports
 {
-    private const nint ApplyProtectionPatch = 1;
+    private static OverlayRuntime? _runtime;
 
     [UnmanagedCallersOnly(EntryPoint = "LCGoL_Start", CallConvs = [typeof(CallConvStdcall)])]
-    public static uint Start(nint flags)
+    public static uint Start(nint unused)
     {
         try
         {
-            if ((flags & ApplyProtectionPatch) != 0)
-                MemoryProtectionPatch.Apply();
-
-            D3D9Hooks.Install();
+            _runtime = new OverlayRuntime();
+            _runtime.Start();
             return 0;
         }
         catch (Exception e)
         {
             Log.Write($"Start failed: {e}");
-            D3D9Hooks.Remove();
+            DeviceHooks.Remove();
             return 1;
         }
     }
@@ -30,15 +30,7 @@ internal static class Exports
     [UnmanagedCallersOnly(EntryPoint = "LCGoL_Stop", CallConvs = [typeof(CallConvStdcall)])]
     public static uint Stop(nint unused)
     {
-        try
-        {
-            D3D9Hooks.Remove();
-            return 0;
-        }
-        catch (Exception e)
-        {
-            Log.Write($"Stop failed: {e}");
-            return 1;
-        }
+        _runtime?.RequestStop();
+        return 0;
     }
 }

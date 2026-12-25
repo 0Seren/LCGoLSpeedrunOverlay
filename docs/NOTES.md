@@ -1,0 +1,71 @@
+# Project notes
+
+## Decisions (with the project owner, December 2026)
+
+- Stand-alone app with an in-game overlay, in C# only. LiveSplit support comes much later and would
+  only launch this app.
+- No EasyHook: it could get stuck until a PC restart.
+- Maintainability matters. The old code's bitmap handling and memory watching are not a model to copy.
+- Timing is load removed time, not the in-game timer, which is broken.
+- An individual level (IL) is timed from the level finishing loading to the Level Complete screen.
+  All Rewards ILs might need something else; nobody is known to run them.
+- Loading is defined as in https://github.com/fatalis/LiveSplit.LaraCroftGoL (already ported).
+- Leaderboard: our own (proof of concept first). Leave the old community Google Sheet alone and do not
+  import its in-game-timer times. A world record needs video; times without video may be shown only as
+  "unverified" reference. No automated submission for now.
+- Speedrunning requires VSync at 60 FPS, because a higher frame rate moves the player faster.
+- Screen space: the strips below the HUD (bottom left and right) are free during play. The Level
+  Complete screen matters for time and rewards, so do not cover it.
+- The game dislikes alt-tabbing, so the launcher must work when started before the game.
+
+## Lessons learned
+
+### The game and Direct3D
+- `lcgol.exe` is 32-bit, loads at 0x400000 and uses the system `d3d9.dll`. Steam's overlay is loaded too.
+- It calls `EndScene` twice per frame (about 120/s) and never `IDirect3DDevice9.Present`. Drawing in a
+  Present hook shows nothing. This likely explains the old code's repeated game times per frame.
+- `EndScene` in d3d9 starts `6A 14 B8 ..`, not the hot patch prologue `8B FF 55 8B EC`, so the hook
+  relocates whole instructions.
+- A NULLREF device is enough to find function addresses, but has no swap chain.
+- Release video memory before `Reset`, on the render thread, or alt-tabbing breaks the game.
+- The memory protection patch from the owner's C++ wrapper
+  (https://github.com/0Seren/LCGoL-D3D9-Wrapper, `MemoryProtectionHack.cpp`) is **not needed** for these
+  hooks: verified in game, including alt-tab and exit. A C# port is in commit e46c45f if ever needed.
+
+### .NET
+- Native AOT libraries cannot be unloaded. Each launch loads a fresh copy and stops the old one.
+- Native AOT needs the MSVC x86/x64 linker (the "Desktop development with C++" workload), though no C++
+  is written. Runners do not need it.
+
+### Tooling problems seen
+- The Visual Studio installer failed updating the VC++ Redistributable (error 1622, cannot open its log),
+  leaving `link.exe` installed but the component unregistered. `build.ps1` works around it.
+- A double-clicked console window closes on exit and hides errors, so the launcher waits for Enter.
+
+### Bugs found in old code (not copied)
+- `TimeSpanExtensions.ToTimerString` padded milliseconds on the right: 5 ms showed as `.500`.
+- The C++ wrapper's `GameData.cpp` set `_validsettings = true` straight after the check that cleared it.
+- The old `ResetHook` returned success even when `Reset` failed.
+
+## Status
+
+Verified in game: injection, hooks, VSync check, 60 FPS, alt-tab, game exit (with the first proof of
+concept). The restructured version with the status panel was verified by an earlier throwaway test program;
+`LCGoL.Overlay.SmokeTest` is a tidied copy of it that still needs its first successful run (game closed).
+
+Still to check in game: state transitions (load, cutscene, level, end screen), solo and co-op, and
+whether the panel's text is readable.
+
+Observed once and not reproduced: in one early test run the first read of the overlay's pixels was black,
+and correct after a device reset.
+
+## Next
+
+1. IL timer (load removed) and splits, then settings (issue #8, without the LiveSplit parts).
+2. Leaderboard display (#10).
+3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
+4. Sub-area splits (#13), map popups (#2), recording (#9).
+5. Remove the old projects and replace the CI workflow, which still builds them.
+
+The owner's autosave pack for practice saves is outside the repository, in their Downloads folder
+(`LcGoLARC_*`, one `autosave.lcgolsave` per level). Saves live in `<Steam>\userdata\<id>\35150\remote`.

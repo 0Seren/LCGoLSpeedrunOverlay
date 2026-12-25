@@ -12,7 +12,7 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 var builtDll = Path.Combine(AppContext.BaseDirectory, OverlayInjector.DllName);
 if (!File.Exists(builtDll))
 {
-    Console.Error.WriteLine($"{OverlayInjector.DllName} was not found next to the launcher. Run src\\build.ps1 and check that it succeeds.");
+    Console.Error.WriteLine($"{OverlayInjector.DllName} was not found. Keep it in the same folder as the launcher.");
     WaitForEnter();
     return 1;
 }

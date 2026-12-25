@@ -4,7 +4,8 @@
     <TargetFramework>net11.0-windows</TargetFramework>
     <!-- 32-bit like the game, so kernel32 functions are at the same address in both processes. -->
     <RuntimeIdentifier>win-x86</RuntimeIdentifier>
-    <SelfContained>true</SelfContained>
+    <!-- One small exe to download, without the .NET runtime beside it. -->
+    <PublishAot>true</PublishAot>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 </Project>

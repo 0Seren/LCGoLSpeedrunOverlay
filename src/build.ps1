@@ -1,9 +1,13 @@
 # Tests, then builds the overlay and launcher into src\bin.
 # Needs the .NET 11 SDK and the "Desktop development with C++" workload in Visual Studio.
+param(
+    [string] $Output = (Join-Path $PSScriptRoot 'bin'),
+    # The smoke test needs a graphics card and the DirectX 9 extras, which build servers lack.
+    [switch] $SkipSmokeTest
+)
 $ErrorActionPreference = 'Stop'
 # global.json at the repository root selects the test runner.
 Set-Location (Split-Path $PSScriptRoot)
-$output = Join-Path $PSScriptRoot 'bin'
 
 function Invoke-Dotnet {
     dotnet @args
@@ -31,10 +35,12 @@ if (Test-Path $installer) {
 }
 
 Invoke-Dotnet test --project (Join-Path $PSScriptRoot 'LCGoL.Core.Tests')
-Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Launcher') -c Release -o $output
-Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Overlay') -c Release -o $output @native
-if (Get-Process lcgol -ErrorAction Ignore) {
+Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Launcher') -c Release -o $Output @native
+Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Overlay') -c Release -o $Output @native
+if ($SkipSmokeTest) {
+    Write-Warning 'Smoke test skipped as asked.'
+} elseif (Get-Process lcgol -ErrorAction Ignore) {
     Write-Warning 'Smoke test skipped: the running game holds the screen.'
 } else {
-    Invoke-Dotnet run --project (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest') -c Release -- (Join-Path $output 'LCGoL.Overlay.dll')
+    Invoke-Dotnet run --project (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest') -c Release -- (Join-Path $Output 'LCGoL.Overlay.dll')
 }

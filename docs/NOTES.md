@@ -110,7 +110,13 @@ signed in player; the partner's name is needed before co-op times go online.
 2. Leaderboard display (#10).
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13), map popups (#2), recording (#9).
-5. Remove the old projects and replace the CI workflow, which still builds them.
+5. Remove the old projects (kept on the `livesplit-wip` branch too).
+
+## Releases
+
+`.github/workflows/build.yml` builds every push. Pushing a `v*` tag also makes a GitHub release with
+the launcher and the overlay. The smoke test does not run there (no graphics card), so run
+`src\build.cmd` with the game closed before tagging.
 
 The owner's autosave pack for practice saves is outside the repository, in their Downloads folder
 (`LcGoLARC_*`, one `autosave.lcgolsave` per level). Saves live in `<Steam>\userdata\<id>\35150\remote`.

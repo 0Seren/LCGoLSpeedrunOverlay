@@ -27,8 +27,7 @@ public sealed class LevelTimer(TimeProvider clock)
     private static readonly TimeSpan FreshLevelGameTime = TimeSpan.FromSeconds(1);
 
     private GameState _previousState = GameState.Other;
-    private TimeSpan _counted;
-    private long? _countingSince;
+    private readonly LoadRemovedStopwatch _stopwatch = new(clock);
 
     public LevelTimerStatus Status { get; private set; }
 
@@ -41,7 +40,7 @@ public sealed class LevelTimer(TimeProvider clock)
     /// <summary>False once the display settings have broken the speedrun rules during the attempt.</summary>
     public bool IsValid { get; private set; } = true;
 
-    public TimeSpan Time => _countingSince is { } since ? _counted + clock.GetElapsedTime(since) : _counted;
+    public TimeSpan Time => _stopwatch.Elapsed;
 
     public LevelTimerEvent Update(GameState state, in GameSnapshot game)
     {
@@ -62,22 +61,22 @@ public sealed class LevelTimer(TimeProvider clock)
 
         if (state == GameState.InEndScreen)
         {
-            Pause();
+            _stopwatch.Pause();
             Status = LevelTimerStatus.Finished;
             return LevelTimerEvent.Finished;
         }
 
         if (state == GameState.InMainMenu)
         {
-            Pause();
+            _stopwatch.Pause();
             Status = LevelTimerStatus.Idle;
             return LevelTimerEvent.Cancelled;
         }
 
         if (loading)
-            Pause();
+            _stopwatch.Pause();
         else
-            _countingSince ??= clock.GetTimestamp();
+            _stopwatch.Resume();
 
         return LevelTimerEvent.None;
     }
@@ -88,13 +87,6 @@ public sealed class LevelTimer(TimeProvider clock)
         Level = game.Level;
         Players = game.PlayerCount;
         IsValid = game.HasValidDisplaySettings;
-        _counted = TimeSpan.Zero;
-        _countingSince = clock.GetTimestamp();
-    }
-
-    private void Pause()
-    {
-        _counted = Time;
-        _countingSince = null;
+        _stopwatch.Restart();
     }
 }

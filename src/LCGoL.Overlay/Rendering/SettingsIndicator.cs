@@ -15,13 +15,11 @@ internal sealed class SettingsIndicator : IWidget
 
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
-        float length = canvas.Height / 36f;
-        float width = length / 2;
-        float centerX = canvas.Width - length;
-        float centerY = canvas.Height - length;
+        float length = ScreenLayout.IndicatorLength(canvas.Height);
+        var centre = ScreenLayout.IndicatorCentre(canvas.Width, canvas.Height);
         double angle = _running.Elapsed.TotalSeconds * RadiansPerSecond;
 
-        canvas.RotatedRectangle(centerX, centerY, length, width, angle,
+        canvas.RotatedRectangle(centre.X, centre.Y, length, length / 2, angle,
             game.HasValidDisplaySettings ? Colors.Green : Colors.Red);
     }
 }

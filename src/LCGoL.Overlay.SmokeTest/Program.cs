@@ -12,7 +12,7 @@ using var device = new TestDevice(1920, 1080);
 using var overlay = new OverlayLibrary(Path.GetFullPath(args[0]));
 
 // A pixel on the top edge of the status panel.
-const int x = 100, y = 995;
+const int x = 1200, y = 989;
 bool passed = true;
 
 void Check(string what, bool ok)

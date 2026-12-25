@@ -18,6 +18,9 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly GameStateTracker _tracker = new();
     private readonly LevelTimer _timer = new(TimeProvider.System);
     private readonly RunRecorder _runs;
+    private readonly RunRules _rules = new(TimeProvider.System);
+    private readonly FullRunTimer _fullRun = new(TimeProvider.System);
+    private readonly FullRunRecorder _fullRuns;
     private readonly NewBestSound _newBestSound;
     private readonly OverlayRenderer _renderer;
 
@@ -28,11 +31,15 @@ internal sealed class OverlayRuntime : IDeviceListener
     {
         // Not the temp folder: these are the runner's records.
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LCGoLOverlay");
-        var history = new RunHistory(Path.Combine(data, "runs.jsonl"), e => Log.Write($"Run history: {e.Message}"));
+        static void OnHistoryError(Exception e) => Log.Write($"Run history: {e.Message}");
+        var levels = new RunHistory(Path.Combine(data, "runs.jsonl"), OnHistoryError);
+        var fullRuns = FullRunRecorder.OpenHistory(Path.Combine(data, "fullruns.jsonl"), OnHistoryError);
+        var runner = SteamAccount.CurrentRunner();
 
-        _runs = new RunRecorder(history, SteamAccount.CurrentRunner(), TimeProvider.System);
+        _runs = new RunRecorder(levels, runner, TimeProvider.System);
+        _fullRuns = new FullRunRecorder(fullRuns, runner, TimeProvider.System);
         _newBestSound = new NewBestSound(data);
-        _renderer = new(new StatusPanel(_timer, _runs), new SettingsIndicator());
+        _renderer = new(new SplitsPanel(_fullRun, _fullRuns), new StatusPanel(_timer, _runs), new SettingsIndicator());
     }
 
     public void Start() => DeviceHooks.Install(this);
@@ -68,7 +75,22 @@ internal sealed class OverlayRuntime : IDeviceListener
         if (timerEvent == LevelTimerEvent.Finished && _runs.Record(_timer).IsImprovement)
             _newBestSound.Play();
 
+        UpdateFullRun();
         _renderer.Draw(device, _tracker.State, _game);
+    }
+
+    private void UpdateFullRun()
+    {
+        var signals = _rules.Update(_tracker.State, _game);
+        var runEvent = _fullRun.Update(signals, _game);
+        if (runEvent != FullRunEvent.None)
+        {
+            Log.Write($"Run {runEvent}: {_fullRun.Splits.Count} splits, {_fullRun.Time.ToTimerString()}" +
+                      (_fullRun.IsValid ? "" : " (invalid display settings)"));
+        }
+
+        if (_fullRuns.Observe(_fullRun, runEvent))
+            _newBestSound.Play();
     }
 
     public void OnBeforeReset()

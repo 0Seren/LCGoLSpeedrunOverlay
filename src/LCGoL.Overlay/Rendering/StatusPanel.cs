@@ -5,12 +5,12 @@ using LCGoL.Core.Timing;
 
 namespace LCGoL.Overlay.Rendering;
 
-/// <summary>Shows what the overlay reads from the game, in the bottom left dead space.</summary>
+/// <summary>Shows what the overlay reads from the game, in the bottom right dead space.</summary>
 internal sealed class StatusPanel(LevelTimer timer, RunRecorder runs) : IWidget
 {
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
-        var area = ScreenLayout.BottomLeft(canvas.Width, canvas.Height);
+        var area = ScreenLayout.Debug(canvas.Width, canvas.Height);
         uint settingsColor = game.HasValidDisplaySettings ? Colors.Green : Colors.Red;
 
         canvas.Fill(area, Colors.PanelBackground);
@@ -45,8 +45,7 @@ internal sealed class StatusPanel(LevelTimer timer, RunRecorder runs) : IWidget
             }
 
             var difference = result.Run.Time - previous;
-            string sign = difference < TimeSpan.Zero ? "-" : "+";
-            canvas.Text($"Best: {previous.ToTimerString()} ({sign}{difference.Duration().ToTimerString()})", x, y,
+            canvas.Text($"Best: {previous.ToTimerString()} ({difference.ToDifferenceString()})", x, y,
                 result.IsImprovement ? Colors.Green : Colors.Red);
             return;
         }

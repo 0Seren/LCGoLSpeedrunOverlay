@@ -13,4 +13,8 @@ public static class TimeFormat
 
         return time.ToString(format, CultureInfo.InvariantCulture);
     }
+
+    /// <summary>A comparison with another time: +1.250 or -0.480.</summary>
+    public static string ToDifferenceString(this TimeSpan difference) =>
+        (difference < TimeSpan.Zero ? "-" : "+") + difference.Duration().ToTimerString();
 }

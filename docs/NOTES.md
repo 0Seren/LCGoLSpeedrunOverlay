@@ -26,6 +26,14 @@
 - The spinning rectangle shows that the settings are legal and makes video splicing harder. It is weak
   alone because it repeats every revolution half; a running clock beside it has been suggested.
 
+- Full game runs: build our own splitter (to see splits in game, and for people without LiveSplit),
+  keeping the run rules separate from what acts on them. Later, the same `RunSignals` can drive
+  LiveSplit; those users would turn Fatalis's autosplitter off to avoid double splits.
+- Splits go bottom left and debug info bottom right (others may prefer otherwise; `ScreenLayout`).
+  The area left of Lara's portrait is also free. Totec's portrait mirrors it on the right in co-op.
+- Horizontal splits during play; something different for the Level Complete screen, after the MVP.
+- Next after full runs: show or hide panels with F keys in game, so no alt-tabbing.
+
 ## Lessons learned
 
 ### The game and Direct3D
@@ -55,6 +63,11 @@
 - The C++ wrapper's `GameData.cpp` set `_validsettings = true` straight after the check that cleared it.
 - The old `ResetHook` returned success even when `Reset` failed.
 
+### LiveSplit
+- LiveSplit has a built-in server (named pipe `\\.\pipe\LiveSplit`, or TCP 16834) taking newline
+  terminated commands such as `starttimer`, `split`, `pausegametime`. No component would be needed.
+  Not yet checked: whether the runner must start it each time.
+
 ## Status
 
 Verified in game: injection, hooks, VSync check, 60 FPS, alt-tab, game exit, the status panel, and the
@@ -78,9 +91,13 @@ Also verified in game (solo): run history across restarts, personal best compari
 excluded, and the spinning indicator at 60 FPS. Every run is recorded as Any%, because All Rewards
 cannot be told apart yet. Co-op is still untested.
 
+The full game splitter is built and unit tested but not yet seen in game. It assumes that the last
+level ends on a Level Complete screen, as Fatalis's autosplitter does. A co-op run records only the
+signed in player; the partner's name is needed before co-op times go online.
+
 ## Next
 
-1. Splits, then settings (issue #8, without the LiveSplit parts).
+1. Settings (issue #8): F keys to show and hide panels, remembered between runs.
 2. Leaderboard display (#10).
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13), map popups (#2), recording (#9).

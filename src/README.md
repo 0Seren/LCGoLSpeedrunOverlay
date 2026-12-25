@@ -33,6 +33,10 @@ care where entries came from. Submitting runs anywhere would be separate from re
 An online source should probably have the launcher download to a file that the overlay reads, to keep
 networking out of the game process.
 
+Full game runs: `RunRules` turns the game state into `RunSignals` (start, split, reset, load), and
+`FullRunTimer` acts on them. Another consumer, such as a LiveSplit connection, would take the same
+signals. Completed and abandoned runs go to `fullruns.jsonl`.
+
 ## Things to know
 
 - The game calls `EndScene` twice per frame and never calls `IDirect3DDevice9.Present`.

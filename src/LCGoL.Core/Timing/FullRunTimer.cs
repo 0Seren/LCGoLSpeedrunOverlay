@@ -40,6 +40,15 @@ public sealed class FullRunTimer(TimeProvider clock)
 
     public TimeSpan Time => _stopwatch.Elapsed;
 
+    /// <summary>
+    /// Load removed time since the last split. Unlike the level's IL time, this includes whatever comes
+    /// between the previous Level Complete screen and the level starting.
+    /// </summary>
+    public TimeSpan CurrentSplitTime => _splits.Count == 0 ? Time : Time - _splits[^1].Time;
+
+    /// <summary>Whether this level already has its split, as it does until the next level loads.</summary>
+    public bool HasSplit(GameLevel level) => _splits.Exists(split => split.Level == level);
+
     public int Players { get; private set; }
 
     /// <summary>False once the display settings have broken the speedrun rules during the run.</summary>
@@ -79,7 +88,7 @@ public sealed class FullRunTimer(TimeProvider clock)
 
         // A level replayed from its end screen is not split a second time.
         var level = game.Level;
-        if (!signals.HasFlag(RunSignals.Split) || _splits.Exists(split => split.Level == level))
+        if (!signals.HasFlag(RunSignals.Split) || HasSplit(level))
             return result;
 
         _splits.Add(new Split(level, Time));

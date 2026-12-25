@@ -48,11 +48,16 @@ internal sealed class SplitsPanel(FullRunTimer timer, FullRunRecorder runs) : IW
 
     private void DrawCurrentLevel(in Canvas canvas, GameLevel level, int x, int top, int lineHeight)
     {
-        canvas.Text(level.ShortName(), x, top, Colors.Yellow);
+        // Between a split and the next level loading, the game still reports the level just completed.
+        bool between = timer.HasSplit(level);
+        canvas.Text(between ? "Next" : level.ShortName(), x, top, Colors.Yellow);
 
         // The time to reach, which is where the personal best finished this level.
-        if (runs.Comparison?.SplitTime(level) is { } target)
+        if (!between && runs.Comparison?.SplitTime(level) is { } target)
             canvas.Text(target.ToTimerString(), x, top + lineHeight, Colors.Grey);
+
+        // Where the difference goes once the level is completed.
+        canvas.Text(timer.CurrentSplitTime.ToTimerString(), x, top + 2 * lineHeight, Colors.White);
     }
 
     private void DrawTotal(in Canvas canvas, int x, int top, int lineHeight)

@@ -79,6 +79,20 @@ public sealed class FullRunTests : IDisposable
     }
 
     [Fact]
+    public void Current_split_time_counts_from_the_last_split()
+    {
+        Start();
+        _clock.Advance(10);
+        Assert.Equal(TimeSpan.FromSeconds(10), _timer.CurrentSplitTime);
+
+        Complete(GameLevel.TempleOfLight, 90);
+        _clock.Advance(5);
+
+        Assert.Equal(TimeSpan.FromSeconds(5), _timer.CurrentSplitTime);
+        Assert.True(_timer.HasSplit(GameLevel.TempleOfLight));
+    }
+
+    [Fact]
     public void A_flickering_or_replayed_end_screen_does_not_split_again()
     {
         Start();

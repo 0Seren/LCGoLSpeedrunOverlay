@@ -1,13 +1,14 @@
 using System.Diagnostics;
 using LCGoL.Core.Game;
+using LCGoL.Core.Settings;
 
 namespace LCGoL.Overlay.Rendering;
 
 /// <summary>
-/// A spinning rectangle in the bottom right corner: green when the display settings are legal, red when
-/// not. It turns with real time, so a cut in a video shows as a jump.
+/// A spinning rectangle in the bottom right corner: green when the settings are legal for a run, red when
+/// not. It cannot be hidden. It turns with real time, so a cut in a video shows as a jump.
 /// </summary>
-internal sealed class SettingsIndicator : IWidget
+internal sealed class SettingsIndicator(Func<OverlaySettings> settings) : IWidget
 {
     private const double RadiansPerSecond = 4;
 
@@ -20,6 +21,6 @@ internal sealed class SettingsIndicator : IWidget
         double angle = _running.Elapsed.TotalSeconds * RadiansPerSecond;
 
         canvas.RotatedRectangle(centre.X, centre.Y, length, length / 2, angle,
-            game.HasValidDisplaySettings ? Colors.Green : Colors.Red);
+            game.HasValidDisplaySettings && !settings().ShowDebug ? Colors.Green : Colors.Red);
     }
 }

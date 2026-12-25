@@ -1,6 +1,7 @@
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
 using LCGoL.Core.Leaderboards;
+using LCGoL.Core.Settings;
 using LCGoL.Core.Timing;
 using LCGoL.Overlay.Diagnostics;
 using LCGoL.Overlay.Direct3D;
@@ -23,6 +24,8 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly FullRunRecorder _fullRuns;
     private readonly NewBestSound _newBestSound;
     private readonly OverlayRenderer _renderer;
+    private readonly SettingsStore _settings;
+    private readonly Hotkeys _hotkeys = new(Hotkeys.F6, Hotkeys.F7, Hotkeys.F8);
 
     private GameSnapshot _game;
     private volatile bool _stopRequested;
@@ -30,7 +33,9 @@ internal sealed class OverlayRuntime : IDeviceListener
     public OverlayRuntime()
     {
         // Not the temp folder: these are the runner's records.
-        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LCGoLOverlay");
+        // The override keeps the smoke test away from them.
+        var data = Environment.GetEnvironmentVariable("LCGOL_OVERLAY_DATA")
+            ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LCGoLOverlay");
         static void OnHistoryError(Exception e) => Log.Write($"Run history: {e.Message}");
         var levels = new RunHistory(Path.Combine(data, "runs.jsonl"), OnHistoryError);
         var fullRuns = FullRunRecorder.OpenHistory(Path.Combine(data, "fullruns.jsonl"), OnHistoryError);
@@ -39,8 +44,14 @@ internal sealed class OverlayRuntime : IDeviceListener
         _runs = new RunRecorder(levels, runner, TimeProvider.System);
         _fullRuns = new FullRunRecorder(fullRuns, runner, TimeProvider.System);
         _newBestSound = new NewBestSound(data);
-        _renderer = new(new SplitsPanel(_fullRun, _fullRuns), new LevelTimePanel(_timer, _runs),
-            new StatusPanel(), new SettingsIndicator());
+        _settings = new SettingsStore(Path.Combine(data, "settings.json"),
+            e => Log.Write($"Settings: {e.Message}"));
+
+        _renderer = new(
+            new Optional(new SplitsPanel(_fullRun, _fullRuns), () => _settings.Current.ShowSplits),
+            new Optional(new LevelTimePanel(_timer, _runs), () => _settings.Current.ShowLevelTime),
+            new Optional(new StatusPanel(), () => _settings.Current.ShowDebug),
+            new SettingsIndicator(() => _settings.Current));
     }
 
     public void Start() => DeviceHooks.Install(this);
@@ -59,6 +70,8 @@ internal sealed class OverlayRuntime : IDeviceListener
             return;
         }
 
+        ApplyHotkeys();
+
         _game = _reader.Read(_game);
         if (_tracker.Update(_game))
         {
@@ -66,11 +79,18 @@ internal sealed class OverlayRuntime : IDeviceListener
                       $"players: {_game.PlayerCount}, game time: {_game.GameTime.ToTimerString()}");
         }
 
+        // Before the timers move on, so that an attempt cannot finish while still marked as counting.
+        if (_settings.Current.ShowDebug)
+        {
+            _timer.Invalidate();
+            _fullRun.Invalidate();
+        }
+
         var timerEvent = _timer.Update(_tracker.State, _game);
         if (timerEvent != LevelTimerEvent.None)
         {
             Log.Write($"IL timer {timerEvent}: {_timer.Level}, {_timer.Time.ToTimerString()}" +
-                      (_timer.IsValid ? "" : " (invalid display settings)"));
+                      (_timer.IsValid ? "" : " (invalid)"));
         }
 
         if (timerEvent == LevelTimerEvent.Finished && _runs.Record(_timer).IsImprovement)
@@ -80,6 +100,25 @@ internal sealed class OverlayRuntime : IDeviceListener
         _renderer.Draw(device, _tracker.State, _game);
     }
 
+    private void ApplyHotkeys()
+    {
+        int key = _hotkeys.Pressed();
+        var current = _settings.Current;
+        var changed = key switch
+        {
+            Hotkeys.F6 => current with { ShowLevelTime = !current.ShowLevelTime },
+            Hotkeys.F7 => current with { ShowSplits = !current.ShowSplits },
+            Hotkeys.F8 => current with { ShowDebug = !current.ShowDebug },
+            _ => current,
+        };
+
+        if (changed == current)
+            return;
+
+        _settings.Change(changed);
+        Log.Write($"Settings changed: {changed}");
+    }
+
     private void UpdateFullRun()
     {
         var signals = _rules.Update(_tracker.State, _game);
@@ -87,7 +126,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         if (runEvent != FullRunEvent.None)
         {
             Log.Write($"Run {runEvent}: {_fullRun.Splits.Count} splits, {_fullRun.Time.ToTimerString()}" +
-                      (_fullRun.IsValid ? "" : " (invalid display settings)"));
+                      (_fullRun.IsValid ? "" : " (invalid)"));
         }
 
         if (_fullRuns.Observe(_fullRun, runEvent))

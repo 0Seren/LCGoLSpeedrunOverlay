@@ -19,7 +19,8 @@ public enum LevelTimerEvent
 
 /// <summary>
 /// Load removed time for one level: from the level finishing loading to the Level Complete screen,
-/// not counting any loads in between. The resolution is how often <see cref="Update"/> is called.
+/// not counting any loads in between. The first level instead starts when the game's timer does, which is
+/// when a full run starts. The resolution is how often <see cref="Update"/> is called.
 /// </summary>
 public sealed class LevelTimer(TimeProvider clock)
 {
@@ -27,6 +28,7 @@ public sealed class LevelTimer(TimeProvider clock)
     private static readonly TimeSpan FreshLevelGameTime = TimeSpan.FromSeconds(1);
 
     private GameState _previousState = GameState.Other;
+    private TimeSpan? _previousGameTime;
     private readonly LoadRemovedStopwatch _stopwatch = new(clock);
 
     public LevelTimerStatus Status { get; private set; }
@@ -47,8 +49,14 @@ public sealed class LevelTimer(TimeProvider clock)
         bool loading = state == GameState.InLoadScreen;
         bool loadFinished = _previousState == GameState.InLoadScreen && !loading;
         _previousState = state;
+        bool gameTimerStarted = _previousGameTime == TimeSpan.Zero && game.GameTime > TimeSpan.Zero;
+        _previousGameTime = game.GameTime;
 
-        if (loadFinished && state != GameState.InEndScreen && game.GameTime < FreshLevelGameTime)
+        bool firstLevel = game.AreaCode == RunRules.FirstAreaCode;
+        bool freshStart = firstLevel
+            ? gameTimerStarted
+            : loadFinished && state != GameState.InEndScreen && game.GameTime < FreshLevelGameTime;
+        if (freshStart)
         {
             Start(game);
             return LevelTimerEvent.Started;
@@ -59,6 +67,10 @@ public sealed class LevelTimer(TimeProvider clock)
 
         IsValid &= game.HasValidDisplaySettings;
 
+        // The first level has been restarted and its timer has yet to start again.
+        if (RunRules.IsAtFirstLevelStart(game))
+            return Cancel();
+
         if (state == GameState.InEndScreen)
         {
             _stopwatch.Pause();
@@ -67,11 +79,7 @@ public sealed class LevelTimer(TimeProvider clock)
         }
 
         if (state == GameState.InMainMenu)
-        {
-            _stopwatch.Pause();
-            Status = LevelTimerStatus.Idle;
-            return LevelTimerEvent.Cancelled;
-        }
+            return Cancel();
 
         if (loading)
             _stopwatch.Pause();
@@ -79,6 +87,20 @@ public sealed class LevelTimer(TimeProvider clock)
             _stopwatch.Resume();
 
         return LevelTimerEvent.None;
+    }
+
+    /// <summary>Marks the attempt under way as not counting, for a reason the game does not show.</summary>
+    public void Invalidate()
+    {
+        if (Status == LevelTimerStatus.Running)
+            IsValid = false;
+    }
+
+    private LevelTimerEvent Cancel()
+    {
+        _stopwatch.Pause();
+        Status = LevelTimerStatus.Idle;
+        return LevelTimerEvent.Cancelled;
     }
 
     private void Start(in GameSnapshot game)

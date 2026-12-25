@@ -13,7 +13,7 @@ internal static class ScreenLayout
 
     /// <summary>Beside Lara's portrait. Co-op puts Totec's on the right, so this side stays free.</summary>
     public static Rectangle LevelTime(int width, int height) =>
-        new((int)(width * 0.005), (int)(height * 0.866), (int)(width * 0.148), (int)(height * 0.915));
+        new(0, (int)(height * 0.872), (int)(width * 0.148), (int)(height * 0.921));
 
     public static Rectangle Debug(int width, int height) =>
         new((int)(width * 0.575), (int)(height * 0.916), width - (int)IndicatorSpace(height), height);

@@ -86,6 +86,33 @@ public class LevelTimerTests
     }
 
     [Fact]
+    public void The_first_level_starts_when_the_game_timer_does()
+    {
+        var waiting = Fresh with { Level = GameLevel.TempleOfLight, AreaCode = RunRules.FirstAreaCode };
+        var counting = waiting with { GameTime = TimeSpan.FromMilliseconds(16) };
+
+        _timer.Update(GameState.InLoadScreen, waiting);
+        Assert.Equal(LevelTimerEvent.None, _timer.Update(GameState.InCutscene, waiting)); // loaded, not counting
+        _clock.Advance(20);
+
+        Assert.Equal(LevelTimerEvent.Started, _timer.Update(GameState.InLevel, counting));
+        _clock.Advance(3);
+        Assert.Equal(TimeSpan.FromSeconds(3), _timer.Time);
+
+        Assert.Equal(LevelTimerEvent.Cancelled, _timer.Update(GameState.InLoadScreen, waiting)); // restarted
+    }
+
+    [Fact]
+    public void An_invalidated_attempt_stays_invalid()
+    {
+        StartLevel();
+        _timer.Invalidate();
+        _timer.Update(GameState.InLevel, MidLevel);
+
+        Assert.False(_timer.IsValid);
+    }
+
+    [Fact]
     public void Bad_display_settings_invalidate_the_attempt_until_the_next_one()
     {
         StartLevel();

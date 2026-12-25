@@ -2,21 +2,24 @@ using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
 using LCGoL.Core.Leaderboards;
 using LCGoL.Core.Timing;
-using LCGoL.Overlay.Direct3D;
 
 namespace LCGoL.Overlay.Rendering;
 
 /// <summary>
-/// Horizontal splits for a full game run: the last few completed levels, the current one, then the total.
-/// Times are compared with the personal best. Nothing is shown until a run starts.
+/// Horizontal splits for a full game run: the levels around the one being played, then the total. Times
+/// are compared with the personal best. Shown from the moment a new game starts loading.
 /// </summary>
 internal sealed class SplitsPanel(FullRunTimer timer, FullRunRecorder runs) : IWidget
 {
     private const int Columns = 4;
+    private const int CompletedShown = 2; // while there are enough levels still to come
+    private const int LevelCount = (int)GameLevel.XolotlsStronghold + 1;
 
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
-        if (timer.Status == FullRunStatus.Idle)
+        // Before the run starts, what is coming is shown. The timer still holds the last run's values then.
+        bool waiting = timer.Status == FullRunStatus.Idle;
+        if (waiting && (state == GameState.InMainMenu || !RunRules.IsAtFirstLevelStart(game)))
             return;
 
         var area = ScreenLayout.Splits(canvas.Width, canvas.Height);
@@ -25,59 +28,81 @@ internal sealed class SplitsPanel(FullRunTimer timer, FullRunRecorder runs) : IW
         int lineHeight = canvas.Height / 55;
         int top = area.Top + 8;
         int columnWidth = (area.Right - area.Left) / (Columns + 1);
-        bool running = timer.Status == FullRunStatus.Running;
+        var best = waiting
+            ? runs.PersonalBest(game.PlayerCount > 1 ? PlayerMode.Coop : PlayerMode.Solo)
+            : runs.Comparison;
 
-        // While running, one column is the level being played.
-        int completedColumns = running ? Columns - 1 : Columns;
-        int first = Math.Max(0, timer.Splits.Count - completedColumns);
-
-        int x = area.Left + 10;
-        for (int i = first; i < timer.Splits.Count; i++, x += columnWidth)
-        {
-            var split = timer.Splits[i];
-            canvas.Text(split.Level.ShortName(), x, top, Colors.Grey);
-            canvas.Text(split.Time.ToTimerString(), x, top + lineHeight, Colors.White);
-            DrawDifference(canvas, split.Level, split.Time, x, top + 2 * lineHeight);
-        }
-
-        if (running)
-            DrawCurrentLevel(canvas, game.Level, x, top, lineHeight);
-
-        DrawTotal(canvas, area.Right - columnWidth, top, lineHeight);
+        DrawLevels(canvas, best, waiting ? 0 : timer.Splits.Count, area.Left + 10, top, columnWidth, lineHeight);
+        DrawTotal(canvas, waiting, area.Right - columnWidth, top, lineHeight);
     }
 
-    private void DrawCurrentLevel(in Canvas canvas, GameLevel level, int x, int top, int lineHeight)
+    private void DrawLevels(in Canvas canvas, FullRunRecord? best, int completed, int x, int top, int columnWidth, int lineHeight)
     {
-        // Between a split and the next level loading, the game still reports the level just completed.
-        bool between = timer.HasSplit(level);
-        canvas.Text(between ? "Next" : level.ShortName(), x, top, Colors.Yellow);
+        int first = Math.Clamp(completed - CompletedShown, 0, LevelCount - Columns);
+        var upcoming = GameLevel.TempleOfLight;
+
+        for (int column = 0; column < first + Columns; column++)
+        {
+            bool done = column < completed;
+            GameLevel level;
+            if (done)
+            {
+                level = timer.Splits[column].Level;
+            }
+            else
+            {
+                // The levels without a split, in the order the game plays them.
+                while (completed > 0 && timer.HasSplit(upcoming))
+                    upcoming++;
+                level = upcoming++;
+            }
+
+            if (column < first)
+                continue;
+
+            if (done)
+                DrawCompleted(canvas, best, timer.Splits[column], x, top, lineHeight);
+            else
+                DrawUpcoming(canvas, best, level, column == completed && timer.Status == FullRunStatus.Running, x, top, lineHeight);
+            x += columnWidth;
+        }
+    }
+
+    private static void DrawCompleted(in Canvas canvas, FullRunRecord? best, Split split, int x, int top, int lineHeight)
+    {
+        canvas.Text(split.Level.ShortName(), x, top, Colors.Grey);
+        canvas.Text(split.Time.ToTimerString(), x, top + lineHeight, Colors.White);
+
+        if (best?.SplitTime(split.Level) is { } target)
+        {
+            var difference = split.Time - target;
+            canvas.Text(difference.ToDifferenceString(), x, top + 2 * lineHeight,
+                difference < TimeSpan.Zero ? Colors.Green : Colors.Red);
+        }
+    }
+
+    private void DrawUpcoming(in Canvas canvas, FullRunRecord? best, GameLevel level, bool current, int x, int top, int lineHeight)
+    {
+        canvas.Text(level.ShortName(), x, top, current ? Colors.Yellow : Colors.Grey);
 
         // The time to reach, which is where the personal best finished this level.
-        if (!between && runs.Comparison?.SplitTime(level) is { } target)
+        if (best?.SplitTime(level) is { } target)
             canvas.Text(target.ToTimerString(), x, top + lineHeight, Colors.Grey);
 
         // Where the difference goes once the level is completed.
-        canvas.Text(timer.CurrentSplitTime.ToTimerString(), x, top + 2 * lineHeight, Colors.White);
+        if (current)
+            canvas.Text(timer.CurrentSplitTime.ToTimerString(), x, top + 2 * lineHeight, Colors.White);
     }
 
-    private void DrawTotal(in Canvas canvas, int x, int top, int lineHeight)
+    private void DrawTotal(in Canvas canvas, bool waiting, int x, int top, int lineHeight)
     {
-        uint color = !timer.IsValid ? Colors.Red
-            : timer.Status == FullRunStatus.Finished ? Colors.Green
-            : Colors.White;
+        bool finished = timer.Status == FullRunStatus.Finished;
+        bool invalid = !waiting && !timer.IsValid;
+        uint color = invalid ? Colors.Red : finished ? Colors.Green : Colors.White;
 
-        canvas.Text(timer.Status == FullRunStatus.Finished ? "Final" : "Run", x, top, Colors.Grey);
-        canvas.Text(timer.Time.ToTimerString(), x, top + lineHeight, color);
-        if (!timer.IsValid)
+        canvas.Text(finished ? "Final" : "Run", x, top, Colors.Grey);
+        canvas.Text((waiting ? TimeSpan.Zero : timer.Time).ToTimerString(), x, top + lineHeight, color);
+        if (invalid)
             canvas.Text("INVALID", x, top + 2 * lineHeight, Colors.Red);
-    }
-
-    private void DrawDifference(in Canvas canvas, GameLevel level, TimeSpan time, int x, int y)
-    {
-        if (runs.Comparison?.SplitTime(level) is { } target)
-        {
-            var difference = time - target;
-            canvas.Text(difference.ToDifferenceString(), x, y, difference < TimeSpan.Zero ? Colors.Green : Colors.Red);
-        }
     }
 }

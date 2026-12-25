@@ -8,6 +8,11 @@ if (args.Length == 0)
     return 2;
 }
 
+// Our own data folder, with every panel shown, whatever the user has chosen.
+var data = Directory.CreateTempSubdirectory("lcgol-smoke").FullName;
+File.WriteAllText(Path.Combine(data, "settings.json"), """{"ShowLevelTime":true,"ShowSplits":true,"ShowDebug":true}""");
+Environment.SetEnvironmentVariable("LCGOL_OVERLAY_DATA", data);
+
 using var device = new TestDevice(1920, 1080);
 using var overlay = new OverlayLibrary(Path.GetFullPath(args[0]));
 
@@ -24,7 +29,7 @@ void Check(string what, bool ok)
 // The debug panel's edge, the level time panel, and the middle of the spinning indicator, which stays put
 // while it turns.
 bool Lit(int pixelX, int pixelY) => (device.Pixel(pixelX, pixelY) & 0x00FFFFFF) != 0;
-bool Drawn() => Lit(x, y) && Lit(270, 940) && Lit(1890, 1050);
+bool Drawn() => Lit(x, y) && Lit(270, 970) && Lit(1890, 1050);
 
 for (int round = 1; round <= 2; round++)
 {

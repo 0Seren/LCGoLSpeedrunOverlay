@@ -29,6 +29,10 @@ public sealed class RunRules(TimeProvider clock)
     private bool _wasLoading;
     private long? _lastSplit;
 
+    /// <summary>Whether a new game is loading, or waiting for its timer to start.</summary>
+    public static bool IsAtFirstLevelStart(in GameSnapshot game) =>
+        game.AreaCode == FirstAreaCode && game.GameTime == TimeSpan.Zero;
+
     public RunSignals Update(GameState state, in GameSnapshot game)
     {
         bool loading = state == GameState.InLoadScreen;

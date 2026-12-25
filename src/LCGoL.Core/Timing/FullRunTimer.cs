@@ -51,7 +51,7 @@ public sealed class FullRunTimer(TimeProvider clock)
 
     public int Players { get; private set; }
 
-    /// <summary>False once the display settings have broken the speedrun rules during the run.</summary>
+    /// <summary>False once the run has broken the speedrun rules.</summary>
     public bool IsValid { get; private set; } = true;
 
     /// <summary>The last run that ended with at least one split.</summary>
@@ -99,6 +99,13 @@ public sealed class FullRunTimer(TimeProvider clock)
         Status = FullRunStatus.Finished;
         LastAttempt = Attempt(completed: true);
         return FullRunEvent.Finished;
+    }
+
+    /// <summary>Marks the run under way as not counting, for a reason the game does not show.</summary>
+    public void Invalidate()
+    {
+        if (Status == FullRunStatus.Running)
+            IsValid = false;
     }
 
     private void Start(in GameSnapshot game)

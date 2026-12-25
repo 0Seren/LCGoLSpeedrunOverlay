@@ -34,8 +34,14 @@
 - The IL time and its PB are always visible left of Lara's portrait (`LevelTimePanel`); the run
   total ends the splits strip. The debug panel only shows raw game readings, so hiding it loses no
   timing.
+- Panels are hidden with F6 (IL time), F7 (splits) and F8 (debug), remembered in `settings.json`.
+  Hidden panels are still timed and saved. The spinning rectangle cannot be hidden.
+- Attempts do not count while the debug panel is shown, so it is off by default.
+- Any% is NG+ on a completed save and All Rewards starts from nothing. ILs are played like Any%, so
+  level times from full runs go on the same IL board. All Rewards is not supported yet.
+- The first level's IL starts with the game's timer, as a full run does. Other levels start when
+  loading ends. A split also counts the time since the previous Level Complete screen.
 - Horizontal splits during play; something different for the Level Complete screen, after the MVP.
-- Next after full runs: show or hide panels with F keys in game, so no alt-tabbing.
 
 ## Lessons learned
 
@@ -100,7 +106,7 @@ signed in player; the partner's name is needed before co-op times go online.
 
 ## Next
 
-1. Settings (issue #8): F keys to show and hide panels, remembered between runs.
+1. More settings (issue #8) as they are needed.
 2. Leaderboard display (#10).
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13), map popups (#2), recording (#9).

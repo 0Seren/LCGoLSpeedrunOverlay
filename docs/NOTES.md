@@ -22,7 +22,7 @@
   Leaderboard sources are separate from leaderboard rules so an online one can be added.
 - A new best plays a sound, as the LiveSplit autosplitter does, but only when beating an earlier time.
   The owner chose the same sound: `Resources/UI_reward_b_05_left.wav` from that repository (WTFPL),
-  copied to `src/LCGoL.Overlay/Assets/NewBest.wav`. It appears to be the game's own audio.
+  copied to `LCGoL.Overlay/Assets/NewBest.wav`. It appears to be the game's own audio.
 - The spinning rectangle shows that the settings are legal and makes video splicing harder. It is weak
   alone because it repeats every revolution half; a running clock beside it has been suggested.
 
@@ -47,7 +47,8 @@
 
 ### The game and Direct3D
 - `lcgol.exe` is 32-bit, loads at 0x400000 and uses the system `d3d9.dll`. Steam's overlay is loaded too.
-- It calls `EndScene` twice per frame (about 120/s) and never `IDirect3DDevice9.Present`. Drawing in a
+- It has been seen calling `EndScene` twice per frame (about 120/s; triple buffering setting not
+  noted, and nothing relies on the number) and never `IDirect3DDevice9.Present`. Drawing in a
   Present hook shows nothing. This likely explains the old code's repeated game times per frame.
 - `EndScene` in d3d9 starts `6A 14 B8 ..`, not the hot patch prologue `8B FF 55 8B EC`, so the hook
   relocates whole instructions.
@@ -110,13 +111,17 @@ signed in player; the partner's name is needed before co-op times go online.
 2. Leaderboard display (#10).
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13), map popups (#2), recording (#9).
-5. Remove the old projects (kept on the `livesplit-wip` branch too).
+5. Port what is still wanted from the old .NET Framework / LiveSplit version, which is on the
+   `livesplit-wip` branch.
+
+The smoke test's device reset failed twice in a row on 25 December 2026, then passed three times with
+no change to the overlay. The cause is unknown (it did not print the error code then, it does now).
 
 ## Releases
 
 `.github/workflows/build.yml` builds every push. Pushing a `v*` tag also makes a GitHub release with
 the launcher and the overlay. The smoke test does not run there (no graphics card), so run
-`src\build.cmd` with the game closed before tagging.
+`build.cmd` with the game closed before tagging.
 
 The owner's autosave pack for practice saves is outside the repository, in their Downloads folder
 (`LcGoLARC_*`, one `autosave.lcgolsave` per level). Saves live in `<Steam>\userdata\<id>\35150\remote`.

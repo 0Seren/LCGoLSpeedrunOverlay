@@ -20,7 +20,7 @@ jobs:
 
       - name: Test and build
         shell: pwsh
-        run: ./src/build.ps1 -Output out -SkipSmokeTest
+        run: ./build.ps1 -Output out -SkipSmokeTest
 
       - name: Gather the files people need
         shell: pwsh

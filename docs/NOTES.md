@@ -49,19 +49,21 @@
 
 ## Status
 
-Verified in game: injection, hooks, VSync check, 60 FPS, alt-tab, game exit (with the first proof of
-concept). The restructured version with the status panel was verified by an earlier throwaway test program;
-`LCGoL.Overlay.SmokeTest` is a tidied copy of it that still needs its first successful run (game closed).
+Verified in game: injection, hooks, VSync check, 60 FPS, alt-tab, game exit, the status panel, and the
+solo state transitions (load, cutscene, level, end screen, main menu).
 
-Still to check in game: state transitions (load, cutscene, level, end screen), solo and co-op, and
-whether the panel's text is readable.
+Still to check in game: the IL timer (normal finish, restart, death, quit to menu), and co-op.
 
-Observed once and not reproduced: in one early test run the first read of the overlay's pixels was black,
-and correct after a device reset.
+`LCGoL.Overlay.SmokeTest` needs the game closed, because a fullscreen game holds the screen.
+
+The IL timer assumes the game time is under 1s when a level is loaded from its start, and larger after
+a load part way through (such as a death). Only the first half has been seen in game.
+
+On leaving the end screen the state is briefly `Other`. Harmless.
 
 ## Next
 
-1. IL timer (load removed) and splits, then settings (issue #8, without the LiveSplit parts).
+1. Splits and saved personal bests, then settings (issue #8, without the LiveSplit parts).
 2. Leaderboard display (#10).
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13), map popups (#2), recording (#9).

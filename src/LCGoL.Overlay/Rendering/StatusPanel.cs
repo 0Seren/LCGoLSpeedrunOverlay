@@ -1,10 +1,11 @@
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
+using LCGoL.Core.Timing;
 
 namespace LCGoL.Overlay.Rendering;
 
 /// <summary>Shows what the overlay reads from the game, in the bottom left dead space.</summary>
-internal sealed class StatusPanel : IWidget
+internal sealed class StatusPanel(LevelTimer timer) : IWidget
 {
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
@@ -23,8 +24,24 @@ internal sealed class StatusPanel : IWidget
         canvas.Text($"Area: {game.AreaCode}", left, top + lineHeight, Colors.White);
         canvas.Text($"State: {state}", left, top + 2 * lineHeight, Colors.White);
 
+        DrawLevelTimer(canvas, left, top + 3 * lineHeight);
+
         canvas.Text($"Game time: {game.GameTime.ToTimerString()}", middle, top, Colors.White);
         canvas.Text($"Players: {game.PlayerCount}", middle, top + lineHeight, Colors.White);
         canvas.Text(game.HasValidDisplaySettings ? "VSync 60Hz: OK" : "VSync 60Hz: INVALID", middle, top + 2 * lineHeight, settingsColor);
+    }
+
+    private void DrawLevelTimer(in Canvas canvas, int x, int y)
+    {
+        if (timer.Status == LevelTimerStatus.Idle)
+        {
+            canvas.Text("IL time: -", x, y, Colors.White);
+            return;
+        }
+
+        uint color = !timer.IsValid ? Colors.Red
+            : timer.Status == LevelTimerStatus.Finished ? Colors.Green
+            : Colors.White;
+        canvas.Text($"IL time: {timer.Time.ToTimerString()}", x, y, color);
     }
 }

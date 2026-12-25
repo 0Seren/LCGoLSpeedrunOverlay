@@ -1,5 +1,6 @@
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
+using LCGoL.Core.Timing;
 using LCGoL.Overlay.Diagnostics;
 using LCGoL.Overlay.Direct3D;
 using LCGoL.Overlay.Game;
@@ -13,10 +14,13 @@ internal sealed class OverlayRuntime : IDeviceListener
 {
     private readonly GameReader _reader = new(new ProcessMemory());
     private readonly GameStateTracker _tracker = new();
-    private readonly OverlayRenderer _renderer = new(new StatusPanel());
+    private readonly LevelTimer _timer = new(TimeProvider.System);
+    private readonly OverlayRenderer _renderer;
 
     private GameSnapshot _game;
     private volatile bool _stopRequested;
+
+    public OverlayRuntime() => _renderer = new(new StatusPanel(_timer));
 
     public void Start() => DeviceHooks.Install(this);
 
@@ -39,6 +43,13 @@ internal sealed class OverlayRuntime : IDeviceListener
         {
             Log.Write($"State: {_tracker.State}. Level: {_game.Level}, area: '{_game.AreaCode}', " +
                       $"players: {_game.PlayerCount}, game time: {_game.GameTime.ToTimerString()}");
+        }
+
+        var timerEvent = _timer.Update(_tracker.State, _game);
+        if (timerEvent != LevelTimerEvent.None)
+        {
+            Log.Write($"IL timer {timerEvent}: {_timer.Level}, {_timer.Time.ToTimerString()}" +
+                      (_timer.IsValid ? "" : " (invalid display settings)"));
         }
 
         _renderer.Draw(device, _tracker.State, _game);

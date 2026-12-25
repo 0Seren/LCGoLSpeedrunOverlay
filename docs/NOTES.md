@@ -37,6 +37,7 @@
 - Panels are hidden with F6 (IL time), F7 (splits) and F8 (debug), remembered in `settings.json`.
   Hidden panels are still timed and saved. The spinning rectangle cannot be hidden.
 - Attempts do not count while the debug panel is shown, so it is off by default.
+- Splits are always shown while enabled, menus included. The main menu also lists the F keys.
 - Any% is NG+ on a completed save and All Rewards starts from nothing. ILs are played like Any%, so
   level times from full runs go on the same IL board. All Rewards is not supported yet.
 - The first level's IL starts with the game's timer, as a full run does. Other levels start when

@@ -7,7 +7,7 @@ namespace LCGoL.Overlay.Rendering;
 
 /// <summary>
 /// Horizontal splits for a full game run: the levels around the one being played, then the total. Times
-/// are compared with the personal best. Shown from the moment a new game starts loading.
+/// are compared with the personal best. Always shown, so before a run it lists the levels and the times to beat.
 /// </summary>
 internal sealed class SplitsPanel(FullRunTimer timer, FullRunRecorder runs) : IWidget
 {
@@ -17,10 +17,8 @@ internal sealed class SplitsPanel(FullRunTimer timer, FullRunRecorder runs) : IW
 
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
-        // Before the run starts, what is coming is shown. The timer still holds the last run's values then.
+        // Between runs, what is coming is shown. The timer still holds the last run's values then.
         bool waiting = timer.Status == FullRunStatus.Idle;
-        if (waiting && (state == GameState.InMainMenu || !RunRules.IsAtFirstLevelStart(game)))
-            return;
 
         var area = ScreenLayout.Splits(canvas.Width, canvas.Height);
         canvas.Fill(area, Colors.PanelBackground);

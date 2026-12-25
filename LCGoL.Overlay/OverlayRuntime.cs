@@ -51,6 +51,7 @@ internal sealed class OverlayRuntime : IDeviceListener
             new Optional(new SplitsPanel(_fullRun, _fullRuns), () => _settings.Current.ShowSplits),
             new Optional(new LevelTimePanel(_timer, _runs), () => _settings.Current.ShowLevelTime),
             new Optional(new StatusPanel(), () => _settings.Current.ShowDebug),
+            new HotkeyHelp(() => _settings.Current),
             new SettingsIndicator(() => _settings.Current));
     }
 

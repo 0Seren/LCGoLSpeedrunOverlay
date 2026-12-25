@@ -14,6 +14,8 @@ after starting the game. Press Enter in the launcher to stop the overlay.
 | F7 | Full run splits, along the bottom left |
 | F8 | Debug panel, bottom right. Attempts do not count while it is shown |
 
+The main menu lists these keys and what is on.
+
 The spinning rectangle is green when the settings are legal for a run (VSync on at 60 Hz, debug panel
 hidden) and red when they are not.
 

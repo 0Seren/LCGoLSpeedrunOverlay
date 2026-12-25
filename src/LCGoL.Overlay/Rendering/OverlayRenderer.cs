@@ -7,6 +7,7 @@ namespace LCGoL.Overlay.Rendering;
 internal sealed class OverlayRenderer(params IWidget[] widgets) : IDisposable
 {
     private Font? _font;
+    private Line? _line;
 
     public void Draw(Device9 device, GameState state, in GameSnapshot game)
     {
@@ -28,6 +29,7 @@ internal sealed class OverlayRenderer(params IWidget[] widgets) : IDisposable
     private void DrawOnto(Device9 device, nint backBuffer, int width, int height, GameState state, in GameSnapshot game)
     {
         _font ??= new Font(device, height / 60);
+        _line ??= new Line(device);
 
         // Text goes to the current render target, which may not be the back buffer. Switch, then restore.
         if (!device.TryGetRenderTarget(out nint previousTarget))
@@ -39,7 +41,7 @@ internal sealed class OverlayRenderer(params IWidget[] widgets) : IDisposable
             if (!device.SetRenderTarget(backBuffer))
                 return;
 
-            var canvas = new Canvas(device, backBuffer, _font, width, height);
+            var canvas = new Canvas(device, backBuffer, _font, _line, width, height);
             foreach (var widget in widgets)
                 widget.Draw(canvas, state, game);
         }
@@ -56,5 +58,7 @@ internal sealed class OverlayRenderer(params IWidget[] widgets) : IDisposable
     {
         _font?.Dispose();
         _font = null;
+        _line?.Dispose();
+        _line = null;
     }
 }

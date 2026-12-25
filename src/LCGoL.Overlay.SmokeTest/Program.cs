@@ -21,7 +21,8 @@ void Check(string what, bool ok)
     passed &= ok;
 }
 
-bool Drawn() => (device.Pixel(x, y) & 0x00FFFFFF) != 0;
+// The panel's edge, and the middle of the spinning indicator, which stays put while it turns.
+bool Drawn() => (device.Pixel(x, y) & 0x00FFFFFF) != 0 && (device.Pixel(1890, 1050) & 0x00FFFFFF) != 0;
 
 for (int round = 1; round <= 2; round++)
 {

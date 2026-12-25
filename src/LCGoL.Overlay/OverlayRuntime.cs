@@ -1,10 +1,12 @@
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
+using LCGoL.Core.Leaderboards;
 using LCGoL.Core.Timing;
 using LCGoL.Overlay.Diagnostics;
 using LCGoL.Overlay.Direct3D;
 using LCGoL.Overlay.Game;
 using LCGoL.Overlay.Hooking;
+using LCGoL.Overlay.Platform;
 using LCGoL.Overlay.Rendering;
 
 namespace LCGoL.Overlay;
@@ -15,12 +17,23 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly GameReader _reader = new(new ProcessMemory());
     private readonly GameStateTracker _tracker = new();
     private readonly LevelTimer _timer = new(TimeProvider.System);
+    private readonly RunRecorder _runs;
+    private readonly NewBestSound _newBestSound;
     private readonly OverlayRenderer _renderer;
 
     private GameSnapshot _game;
     private volatile bool _stopRequested;
 
-    public OverlayRuntime() => _renderer = new(new StatusPanel(_timer));
+    public OverlayRuntime()
+    {
+        // Not the temp folder: these are the runner's records.
+        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LCGoLOverlay");
+        var history = new RunHistory(Path.Combine(data, "runs.jsonl"), e => Log.Write($"Run history: {e.Message}"));
+
+        _runs = new RunRecorder(history, SteamAccount.CurrentRunner(), TimeProvider.System);
+        _newBestSound = new NewBestSound(data);
+        _renderer = new(new StatusPanel(_timer, _runs), new SettingsIndicator());
+    }
 
     public void Start() => DeviceHooks.Install(this);
 
@@ -51,6 +64,9 @@ internal sealed class OverlayRuntime : IDeviceListener
             Log.Write($"IL timer {timerEvent}: {_timer.Level}, {_timer.Time.ToTimerString()}" +
                       (_timer.IsValid ? "" : " (invalid display settings)"));
         }
+
+        if (timerEvent == LevelTimerEvent.Finished && _runs.Record(_timer).IsImprovement)
+            _newBestSound.Play();
 
         _renderer.Draw(device, _tracker.State, _game);
     }

@@ -18,6 +18,13 @@
   Complete screen matters for time and rewards, so do not cover it.
 - The game dislikes alt-tabbing, so the launcher must work when started before the game.
 
+- Times are always saved locally, per Steam account (SteamID and display name, never the login name).
+  Leaderboard sources are separate from leaderboard rules so an online one can be added.
+- A new best plays a sound, as the LiveSplit autosplitter does, but only when beating an earlier time.
+  Its sound is not copied into this project.
+- The spinning rectangle shows that the settings are legal and makes video splicing harder. It is weak
+  alone because it repeats every revolution half; a running clock beside it has been suggested.
+
 ## Lessons learned
 
 ### The game and Direct3D
@@ -66,9 +73,12 @@ remain. A new launch then hooks on top, and the old overlay only passes calls th
 
 On leaving the end screen the state is briefly `Other`. Harmless.
 
+Run history, personal best, new best sound and the spinning indicator are built but not yet seen in
+game. Every run is recorded as Any%, because All Rewards cannot be told apart yet.
+
 ## Next
 
-1. Splits and saved personal bests, then settings (issue #8, without the LiveSplit parts).
+1. Splits, then settings (issue #8, without the LiveSplit parts).
 2. Leaderboard display (#10).
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13), map popups (#2), recording (#9).

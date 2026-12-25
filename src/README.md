@@ -13,13 +13,25 @@ Press Enter in the launcher to stop the overlay. The log is `%TEMP%\LCGoLOverlay
 
 | Project | Contents | Rule |
 |---|---|---|
-| `LCGoL.Core` | Memory addresses, game state, time formatting | No Windows or Direct3D calls, so it can be unit tested |
+| `LCGoL.Core` | Memory addresses, game state, timing, run history and leaderboard rules | No Windows or Direct3D calls, so it can be unit tested |
 | `LCGoL.Core.Tests` | Tests for the above | |
 | `LCGoL.Overlay` | The DLL injected into the game | `Hooking` finds the calls, `Direct3D` wraps the API, `Rendering` draws |
 | `LCGoL.Launcher` | Injects and stops the DLL | No game logic |
 
 On each `EndScene`: `GameReader` takes a `GameSnapshot`, `GameStateTracker` updates the state, and
 `OverlayRenderer` asks each `IWidget` to draw.
+
+## Times and leaderboards
+
+Finished attempts are appended to `%LOCALAPPDATA%\LCGoLOverlay\runs.jsonl`, one JSON object per line,
+under the SteamID of whoever is signed in. Put a `newbest.wav` in that folder to replace the chime.
+
+Entries come from an `ILeaderboardSource`; `RunHistory` is the only one so far. A source must return
+at once and do its loading in the background. Comparison rules live in `Leaderboard`, which does not
+care where entries came from. Submitting runs anywhere would be separate from reading them.
+
+An online source should probably have the launcher download to a file that the overlay reads, to keep
+networking out of the game process.
 
 ## Things to know
 

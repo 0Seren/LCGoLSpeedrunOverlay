@@ -35,6 +35,9 @@ public sealed class LevelTimer(TimeProvider clock)
     /// <summary>The level of the current or last attempt.</summary>
     public GameLevel Level { get; private set; } = GameLevel.None;
 
+    /// <summary>How many people were playing when the attempt started.</summary>
+    public int Players { get; private set; }
+
     /// <summary>False once the display settings have broken the speedrun rules during the attempt.</summary>
     public bool IsValid { get; private set; } = true;
 
@@ -83,6 +86,7 @@ public sealed class LevelTimer(TimeProvider clock)
     {
         Status = LevelTimerStatus.Running;
         Level = game.Level;
+        Players = game.PlayerCount;
         IsValid = game.HasValidDisplaySettings;
         _counted = TimeSpan.Zero;
         _countingSince = clock.GetTimestamp();

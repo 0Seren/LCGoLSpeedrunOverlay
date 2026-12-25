@@ -30,7 +30,10 @@
   keeping the run rules separate from what acts on them. Later, the same `RunSignals` can drive
   LiveSplit; those users would turn Fatalis's autosplitter off to avoid double splits.
 - Splits go bottom left and debug info bottom right (others may prefer otherwise; `ScreenLayout`).
-  The area left of Lara's portrait is also free. Totec's portrait mirrors it on the right in co-op.
+  Totec's portrait mirrors Lara's on the right in co-op.
+- The IL time and its PB are always visible left of Lara's portrait (`LevelTimePanel`); the run
+  total ends the splits strip. The debug panel only shows raw game readings, so hiding it loses no
+  timing.
 - Horizontal splits during play; something different for the Level Complete screen, after the MVP.
 - Next after full runs: show or hide panels with F keys in game, so no alt-tabbing.
 

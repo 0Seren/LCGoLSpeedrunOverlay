@@ -39,7 +39,8 @@ internal sealed class OverlayRuntime : IDeviceListener
         _runs = new RunRecorder(levels, runner, TimeProvider.System);
         _fullRuns = new FullRunRecorder(fullRuns, runner, TimeProvider.System);
         _newBestSound = new NewBestSound(data);
-        _renderer = new(new SplitsPanel(_fullRun, _fullRuns), new StatusPanel(_timer, _runs), new SettingsIndicator());
+        _renderer = new(new SplitsPanel(_fullRun, _fullRuns), new LevelTimePanel(_timer, _runs),
+            new StatusPanel(), new SettingsIndicator());
     }
 
     public void Start() => DeviceHooks.Install(this);

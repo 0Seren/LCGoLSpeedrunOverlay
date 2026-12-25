@@ -52,12 +52,17 @@
 Verified in game: injection, hooks, VSync check, 60 FPS, alt-tab, game exit, the status panel, and the
 solo state transitions (load, cutscene, level, end screen, main menu).
 
-Still to check in game: the IL timer (normal finish, restart, death, quit to menu), and co-op.
+Also verified in game (solo): the IL timer for a normal finish, restart, death and quit to menu.
+
+Still to check in game: co-op.
 
 `LCGoL.Overlay.SmokeTest` needs the game closed, because a fullscreen game holds the screen.
 
-The IL timer assumes the game time is under 1s when a level is loaded from its start, and larger after
-a load part way through (such as a death). Only the first half has been seen in game.
+A level loaded from its start has a game time of 0; a load after a death does not (seen: 38s). The IL
+timer relies on this to tell a restart from a death. A 17.822 load removed run showed 15.075 in game.
+
+Stopping takes effect at the game's next frame, so while the game is in the background the old hooks
+remain. A new launch then hooks on top, and the old overlay only passes calls through.
 
 On leaving the end screen the state is briefly `Other`. Harmless.
 

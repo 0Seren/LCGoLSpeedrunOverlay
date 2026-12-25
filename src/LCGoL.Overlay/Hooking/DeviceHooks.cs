@@ -72,7 +72,10 @@ internal static unsafe partial class DeviceHooks
 
         // The game gets the real result: it retries a reset that fails while it is in the background.
         int hr = ((delegate* unmanaged[Stdcall]<nint, nint, int>)_reset!.Trampoline)(device, presentParameters);
-        Log.Write($"Reset returned 0x{hr:X8}.");
+        // A removed overlay that is still passing calls through stays quiet.
+        if (listener is not null)
+            Log.Write($"Reset returned 0x{hr:X8}.");
+
         return hr;
     }
 }

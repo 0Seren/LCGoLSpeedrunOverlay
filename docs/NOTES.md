@@ -74,8 +74,9 @@ remain. A new launch then hooks on top, and the old overlay only passes calls th
 
 On leaving the end screen the state is briefly `Other`. Harmless.
 
-Run history, personal best, new best sound and the spinning indicator are built but not yet seen in
-game. Every run is recorded as Any%, because All Rewards cannot be told apart yet.
+Also verified in game (solo): run history across restarts, personal best comparison, invalid runs being
+excluded, and the spinning indicator at 60 FPS. Every run is recorded as Any%, because All Rewards
+cannot be told apart yet. Co-op is still untested.
 
 ## Next
 

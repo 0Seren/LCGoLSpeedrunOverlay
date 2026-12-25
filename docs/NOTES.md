@@ -21,7 +21,8 @@
 - Times are always saved locally, per Steam account (SteamID and display name, never the login name).
   Leaderboard sources are separate from leaderboard rules so an online one can be added.
 - A new best plays a sound, as the LiveSplit autosplitter does, but only when beating an earlier time.
-  Its sound is not copied into this project.
+  The owner chose the same sound: `Resources/UI_reward_b_05_left.wav` from that repository (WTFPL),
+  copied to `src/LCGoL.Overlay/Assets/NewBest.wav`. It appears to be the game's own audio.
 - The spinning rectangle shows that the settings are legal and makes video splicing harder. It is weak
   alone because it repeats every revolution half; a running clock beside it has been suggested.
 

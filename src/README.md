@@ -24,7 +24,7 @@ On each `EndScene`: `GameReader` takes a `GameSnapshot`, `GameStateTracker` upda
 ## Times and leaderboards
 
 Finished attempts are appended to `%LOCALAPPDATA%\LCGoLOverlay\runs.jsonl`, one JSON object per line,
-under the SteamID of whoever is signed in. Put a `newbest.wav` in that folder to replace the chime.
+under the SteamID of whoever is signed in. Put a `newbest.wav` in that folder to replace the new best sound.
 
 Entries come from an `ILeaderboardSource`; `RunHistory` is the only one so far. A source must return
 at once and do its loading in the background. Comparison rules live in `Leaderboard`, which does not

@@ -8,6 +8,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Assets\NewBest.wav" LogicalName="NewBest.wav" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\LCGoL.Core\LCGoL.Core.csproj" />
   </ItemGroup>
 </Project>

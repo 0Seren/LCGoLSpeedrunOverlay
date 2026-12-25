@@ -21,7 +21,7 @@ internal sealed class HotkeyHelp(Func<OverlaySettings> settings) : IWidget
 
         canvas.Text($"F6  Level time: {OnOff(current.ShowLevelTime)}", left, top, Colors.White);
         canvas.Text($"F7  Splits: {OnOff(current.ShowSplits)}", left, top + lineHeight, Colors.White);
-        canvas.Text($"F8  Debug: {OnOff(current.ShowDebug)} (runs do not count)", left, top + 2 * lineHeight,
+        canvas.Text(current.ShowDebug ? "F8  Debug: on (runs do not count)" : "F8  Debug: off", left, top + 2 * lineHeight,
             current.ShowDebug ? Colors.Red : Colors.White);
     }
 

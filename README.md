@@ -23,6 +23,9 @@ Times are saved in `%LOCALAPPDATA%\LCGoLOverlay`: levels in `runs.jsonl` and ful
 `fullruns.jsonl`, one JSON object per line, under the SteamID of whoever is signed in. Put a
 `newbest.wav` there to replace the new best sound. The log is `%TEMP%\LCGoLOverlay\overlay.log`.
 
+To remove the overlay, delete the folder you extracted and the two folders above. Old copies of the
+DLL in `%TEMP%\LCGoLOverlay` are cleared out by the launcher.
+
 ## Building
 
 Needs the .NET 11 SDK and the "Desktop development with C++" workload in Visual Studio.

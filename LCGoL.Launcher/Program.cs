@@ -9,6 +9,11 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
     Environment.Exit(1);
 };
 
+var workDirectory = Path.Combine(Path.GetTempPath(), "LCGoLOverlay");
+var logPath = Path.Combine(workDirectory, "overlay.log");
+Housekeeping.RemoveOldCopies(workDirectory);
+Housekeeping.RotateLog(logPath);
+
 var builtDll = Path.Combine(AppContext.BaseDirectory, OverlayInjector.DllName);
 if (!File.Exists(builtDll))
 {
@@ -22,8 +27,7 @@ Process? game;
 while ((game = Process.GetProcessesByName("lcgol").FirstOrDefault()) is null || game.MainWindowHandle == 0)
     Thread.Sleep(250);
 
-var workDirectory = Path.Combine(Path.GetTempPath(), "LCGoLOverlay");
-var log = new LogTail(Path.Combine(workDirectory, "overlay.log"));
+var log = new LogTail(logPath);
 var injector = new OverlayInjector(game, workDirectory);
 
 bool started = injector.Start(builtDll);
@@ -43,6 +47,9 @@ if (!game.HasExited)
 }
 
 log.PrintNewLines();
+
+// If the game has gone, so can the copy it was using.
+Housekeeping.RemoveOldCopies(workDirectory);
 
 // Keep the window, and the log in it, until the user has read it. If the game exited, the first
 // ReadLine is still waiting, so wait on that one instead of starting a second.

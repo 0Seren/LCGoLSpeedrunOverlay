@@ -49,4 +49,5 @@ for (int round = 1; round <= 2; round++)
     Check($"round {round}: stops drawing", !Drawn());
 }
 
+Directory.Delete(data, recursive: true);
 return passed ? 0 : 1;

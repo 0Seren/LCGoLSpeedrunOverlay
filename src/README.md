@@ -4,7 +4,7 @@ An in-game overlay for speedrunning Lara Croft and the Guardian of Light, in C# 
 
 ## Running
 
-    pwsh src\build.ps1
+    src\build.cmd                  # or double-click it; close the game first so the smoke test runs
     src\bin\LCGoL.Launcher.exe     # before or after starting the game
 
 Press Enter in the launcher to stop the overlay. The log is `%TEMP%\LCGoLOverlay\overlay.log`.

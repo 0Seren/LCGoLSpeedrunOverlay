@@ -9,6 +9,6 @@ Read before changing anything:
 - `docs/NOTES.md`: decisions, lessons learned, open items. Add to it when you learn something that
   the code does not show.
 
-Build and verify with `pwsh src\build.ps1` (unit tests, publish, smoke test against a real D3D9 device).
+Build and verify with `src\build.cmd` (or `pwsh src\build.ps1`) (unit tests, publish, smoke test against a real D3D9 device).
 
 Commit checkpoints when it makes sense. Push only when asked.

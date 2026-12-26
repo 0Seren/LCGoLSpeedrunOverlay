@@ -11,7 +11,8 @@ public sealed record RunResult(RunRecord Run, TimeSpan? PreviousBest)
 }
 
 /// <summary>Saves finished attempts and answers what the runner's best is.</summary>
-public sealed class RunRecorder(RunHistory history, Runner runner, TimeProvider clock)
+public sealed class RunRecorder(
+    RunHistory history, Runner runner, TimeProvider clock, ILeaderboardSource? published = null)
 {
     // Telling an All Rewards attempt apart needs a setting that does not exist yet.
     private const RunCategory Category = RunCategory.AnyPercent;
@@ -20,8 +21,24 @@ public sealed class RunRecorder(RunHistory history, Runner runner, TimeProvider 
 
     public string RunnerId => runner.Id;
 
-    public IReadOnlyList<Standing> Standings(GameLevel level, int players) =>
-        Leaderboard.Standings(history.Entries, BoardFor(level, players));
+    /// <summary>
+    /// The published runs, with this runner's best on this PC added where it beats what has been published.
+    /// </summary>
+    public IReadOnlyList<Standing> Standings(GameLevel level, int players)
+    {
+        var board = BoardFor(level, players);
+        var entries = published?.Entries ?? [];
+        var local = Leaderboard.PersonalBest(history.Entries, board, runner.Id);
+        var submitted = Leaderboard.PersonalBest(entries, board, runner.Id);
+        if (local is null || (submitted is not null && submitted.TimeMilliseconds <= local.TimeMilliseconds))
+            return Leaderboard.Standings(entries, board);
+
+        return
+        [
+            .. Leaderboard.Standings([.. entries, local], board)
+                .Select(standing => ReferenceEquals(standing.Run, local) ? standing with { Submitted = false } : standing),
+        ];
+    }
 
     public TimeSpan? PersonalBest(GameLevel level, int players) =>
         Leaderboard.PersonalBest(history.Entries, BoardFor(level, players), runner.Id)?.Time;

@@ -11,12 +11,13 @@ internal static class ScreenLayout
     public static Rectangle Splits(int width, int height) =>
         new(0, (int)(height * 0.921), (int)(width * 0.421), height);
 
-    // The boards are up on the Level Complete screen and the loading screen after it.
+    // The boards are up on the Level Complete screen and the loading screen after it. On the former they
+    // go to the right of the challenge text, below the score challenges and their rewards.
     public static Rectangle PreviousBoard(int width, int height) =>
-        new((int)(width * 0.02), (int)(height * 0.04), (int)(width * 0.24), (int)(height * 0.25));
+        new((int)(width * 0.42), (int)(height * 0.47), (int)(width * 0.695), (int)(height * 0.745));
 
     public static Rectangle NextBoard(int width, int height) =>
-        new((int)(width * 0.76), (int)(height * 0.04), (int)(width * 0.98), (int)(height * 0.25));
+        new((int)(width * 0.705), (int)(height * 0.47), (int)(width * 0.98), (int)(height * 0.745));
 
     /// <summary>Beside Lara's portrait. Co-op puts Totec's on the right, so this side stays free.</summary>
     public static Rectangle LevelTime(int width, int height) =>

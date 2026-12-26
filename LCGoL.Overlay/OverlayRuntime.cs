@@ -20,6 +20,7 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly LevelTimer _timer = new(TimeProvider.System);
     private readonly RunRecorder _runs;
     private readonly ResultsScreen _results = new();
+    private readonly SheetLeaderboard _published;
     private readonly RunRules _rules = new(TimeProvider.System);
     private readonly FullRunTimer _fullRun = new(TimeProvider.System);
     private readonly FullRunRecorder _fullRuns;
@@ -42,11 +43,15 @@ internal sealed class OverlayRuntime : IDeviceListener
         var fullRuns = FullRunRecorder.OpenHistory(Path.Combine(data, "fullruns.jsonl"), OnHistoryError);
         var runner = SteamAccount.CurrentRunner();
 
-        _runs = new RunRecorder(levels, runner, TimeProvider.System);
+        var download = new LeaderboardDownload(data, () => _settings?.Current.LeaderboardUrl);
+        _published = new SheetLeaderboard(download.Fetch, download.CachePath, runner,
+            TimeProvider.System, Log.Write);
+        _runs = new RunRecorder(levels, runner, TimeProvider.System, _published);
         _fullRuns = new FullRunRecorder(fullRuns, runner, TimeProvider.System);
         _newBestSound = new NewBestSound(data);
         _settings = new SettingsStore(Path.Combine(data, "settings.json"),
             e => Log.Write($"Settings: {e.Message}"));
+        _published.Refresh();
 
         _renderer = new(
             new Optional(new SplitsPanel(_fullRun, _fullRuns), () => _settings.Current.ShowSplits),
@@ -100,7 +105,10 @@ internal sealed class OverlayRuntime : IDeviceListener
         if (finished is { IsImprovement: true })
             _newBestSound.Play();
 
+        var shown = _results.Completed;
         _results.Update(_tracker.State, _game, finished);
+        if (_results.Completed != shown && _results.Completed is not null)
+            _published.Refresh(); // Admins may have added runs since the last level.
 
         UpdateFullRun();
         _renderer.Draw(device, _tracker.State, _game);

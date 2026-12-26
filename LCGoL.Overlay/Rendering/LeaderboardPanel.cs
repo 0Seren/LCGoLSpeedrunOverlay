@@ -12,7 +12,7 @@ namespace LCGoL.Overlay.Rendering;
 internal sealed class LeaderboardPanel(ResultsScreen results, RunRecorder runs) : IWidget
 {
     private const int Rows = 5;
-    private const int LongestName = 24;
+    private const int LongestName = 18;
 
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
@@ -33,8 +33,9 @@ internal sealed class LeaderboardPanel(ResultsScreen results, RunRecorder runs) 
         int left = area.Left + 10;
         int y = area.Top + 8;
         int width = area.Right - area.Left;
-        int time = left + width / 10;
-        int detail = left + width * 2 / 5;
+        int time = left + width / 12;
+        int detail = left + width * 3 / 10;
+        int note = left + width * 7 / 10;
 
         var standings = runs.Standings(level, completed.Players);
         var own = standings.FirstOrDefault(standing => standing.Run.RunnerId == runs.RunnerId);
@@ -56,12 +57,17 @@ internal sealed class LeaderboardPanel(ResultsScreen results, RunRecorder runs) 
         if (standings.Count == 0)
             canvas.Text("No times yet", left, y, Colors.Grey);
 
-        foreach (var (position, run) in Leaderboard.Top(standings, Rows, runs.RunnerId))
+        foreach (var (position, run, submitted) in Leaderboard.Top(standings, Rows, runs.RunnerId))
         {
             uint color = run.RunnerId == runs.RunnerId ? Colors.Yellow : Colors.White;
             canvas.Text($"{position}.", left, y, color);
             canvas.Text(run.Time.ToTimerString(), time, y, color);
             canvas.Text(Shortened(run.RunnerName), detail, y, color);
+
+            if (!submitted)
+                canvas.Text("not submitted", note, y, Colors.Grey);
+            else if (run.VideoUrl is null)
+                canvas.Text("unverified", note, y, Colors.Grey);
             y += lineHeight;
         }
     }

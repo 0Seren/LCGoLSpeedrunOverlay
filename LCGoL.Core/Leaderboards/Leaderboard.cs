@@ -1,7 +1,8 @@
 namespace LCGoL.Core.Leaderboards;
 
 /// <param name="Position">Counted from 1.</param>
-public readonly record struct Standing(int Position, RunRecord Run);
+/// <param name="Submitted">False for a time that is only on this PC.</param>
+public readonly record struct Standing(int Position, RunRecord Run, bool Submitted = true);
 
 /// <summary>Rules for comparing runs, whichever source they came from.</summary>
 public static class Leaderboard

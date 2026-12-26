@@ -44,10 +44,14 @@
   loading ends. A split also counts the time since the previous Level Complete screen.
 - Horizontal splits during play.
 - Leaderboards for the completed and the next level, side by side, go up on the Level Complete screen
-  and stay through the next load, showing the run just done, the runner's best and position. Keep the
-  reward icons on that screen uncovered. Their place is not known yet, so `ScreenLayout` puts the boards
-  in the top corners until checked against a screenshot. Also unchecked: that the loading screen draws.
-- The online leaderboard starts as a Google Sheet; speedrun.com or something else may replace it.
+  and stay through the next load, showing the run just done, the runner's best and position. On that
+  screen they sit right of the challenge text, below the score rewards. Not yet seen in game: the
+  placement, completed challenges, and whether the loading screen draws.
+- The online leaderboard is a Google Sheet that everyone can read and only the owner and admins can
+  edit. Runs are submitted to them by hand; the app never writes. speedrun.com or something else may
+  replace it behind `ILeaderboardSource`. Columns are in `SheetCsv`. Format the whole sheet as plain
+  text, or Sheets rewrites times and rounds SteamIDs.
+- `leaderboard.csv` in the data folder is used instead of the sheet (`docs/sample-leaderboard.csv`).
 
 ## Lessons learned
 
@@ -114,7 +118,7 @@ signed in player; the partner's name is needed before co-op times go online.
 ## Next
 
 1. More settings (issue #8) as they are needed.
-2. Online leaderboard (#10): the board shows local times only so far.
+2. Online leaderboard (#10): the sheet's address goes in `LeaderboardDownload.Sheet` once it exists.
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13), map popups (#2), recording (#9).
 5. Port what is still wanted from the old .NET Framework / LiveSplit version, which is on the

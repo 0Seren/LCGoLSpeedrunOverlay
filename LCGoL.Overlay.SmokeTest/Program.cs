@@ -29,7 +29,7 @@ void Check(string what, bool ok)
 // The debug panel's edge, the level time panel, and the middle of the spinning indicator, which stays put
 // while it turns.
 bool Lit(int pixelX, int pixelY) => (device.Pixel(pixelX, pixelY) & 0x00FFFFFF) != 0;
-bool Drawn() => Lit(x, y) && Lit(270, 970) && Lit(1890, 1050);
+bool Drawn() => Lit(x, y) && Lit(270, 970) && Lit(1890, 907);
 
 for (int round = 1; round <= 2; round++)
 {

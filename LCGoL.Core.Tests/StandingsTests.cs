@@ -34,7 +34,19 @@ public class StandingsTests
     {
         var standings = Leaderboard.Standings([Run("a", 1), Run("b", 2), Run("c", 3), Run("d", 4)], Board);
 
-        Assert.Equal([1, 4], Leaderboard.Top(standings, 2, "d").Select(s => s.Position));
-        Assert.Equal([1, 2], Leaderboard.Top(standings, 2, "a").Select(s => s.Position));
+        Assert.Equal([1, 4], Leaderboard.Rows(standings, 2, "d").Select(row => row.Position));
+        Assert.Equal([1, 2], Leaderboard.Rows(standings, 2, "a").Select(row => row.Position));
+    }
+
+    [Fact]
+    public void ASlowerLatestRunIsShownAsWellAsTheBest()
+    {
+        var standings = Leaderboard.Standings([Run("a", 10), Run("me", 20), Run("c", 30)], Board);
+
+        var rows = Leaderboard.Rows(standings, 5, "me", Run("me", 25));
+
+        Assert.Equal([(1, 10L), (2, 20L), (null, 25L), (3, 30L)],
+            rows.Select(row => (row.Position, row.Run.TimeMilliseconds)));
+        Assert.Equal(3, Leaderboard.Rows(standings, 5, "me", Run("me", 20)).Count);
     }
 }

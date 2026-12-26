@@ -23,7 +23,8 @@
 - A new best plays a sound, as the LiveSplit autosplitter does, but only when beating an earlier time.
   The owner chose the same sound: `Resources/UI_reward_b_05_left.wav` from that repository (WTFPL),
   copied to `LCGoL.Overlay/Assets/NewBest.wav`. It appears to be the game's own audio.
-- The spinning rectangle shows that the settings are legal and makes video splicing harder. It is weak
+- The spinning rectangle shows that the settings are legal and makes video splicing harder. It sits
+  over gameplay at the right edge, above the stone border, for that reason. It is weak
   alone because it repeats every revolution half; a running clock beside it has been suggested.
 
 - Full game runs: build our own splitter (to see splits in game, and for people without LiveSplit),
@@ -47,6 +48,8 @@
   and stay through the next load, showing the run just done, the runner's best and position. On that
   screen they sit right of the challenge text, below the score rewards. Not yet seen in game: the
   placement, completed challenges, and whether the loading screen draws.
+- Board colours: gold, silver and bronze places, the runner's own best blue, and a slower latest run
+  red on its own row. Beating a best raises a flashing banner.
 - The online leaderboard is a Google Sheet that everyone can read and only the owner and admins can
   edit. Runs are submitted to them by hand; the app never writes. speedrun.com or something else may
   replace it behind `ILeaderboardSource`. Columns are in `SheetCsv`. Format the whole sheet as plain

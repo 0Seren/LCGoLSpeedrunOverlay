@@ -24,10 +24,10 @@ internal static class ScreenLayout
         new(0, (int)(height * 0.872), (int)(width * 0.148), (int)(height * 0.921));
 
     public static Rectangle Debug(int width, int height) =>
-        new((int)(width * 0.575), (int)(height * 0.916), width - (int)IndicatorSpace(height), height);
+        new((int)(width * 0.575), (int)(height * 0.916), width, height);
 
     public static Rectangle HotkeyHelp(int width, int height) =>
-        new((int)(width * 0.83), (int)(height * 0.835), width, (int)(height * 0.908));
+        new((int)(width * 0.83), (int)(height * 0.737), width, (int)(height * 0.81));
 
     public static Point IndicatorCentre(int width, int height) =>
         new(width - IndicatorSpace(height) / 2, height - IndicatorSpace(height) / 2);

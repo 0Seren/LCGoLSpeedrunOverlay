@@ -3,7 +3,8 @@ using LCGoL.Overlay.Direct3D;
 namespace LCGoL.Overlay.Rendering;
 
 /// <summary>What a widget draws on: the back buffer for one frame.</summary>
-internal readonly struct Canvas(Device9 device, nint backBuffer, Font font, Line line, int width, int height)
+internal readonly struct Canvas(
+    Device9 device, nint backBuffer, Font font, Font heading, Line line, int width, int height)
 {
     public int Width { get; } = width;
     public int Height { get; } = height;
@@ -26,4 +27,6 @@ internal readonly struct Canvas(Device9 device, nint backBuffer, Font font, Line
     }
 
     public void Text(string text, int x, int y, uint color) => font.Draw(text, x, y, color);
+
+    public void Heading(string text, int x, int y, uint color) => heading.Draw(text, x, y, color);
 }

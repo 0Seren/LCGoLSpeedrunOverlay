@@ -29,37 +29,42 @@ internal sealed class LevelTimePanel(LevelTimer level, RunRecorder runs) : IWidg
         canvas.Text("IL", label, y, Colors.Grey);
 
         if (level.Status == LevelTimerStatus.Idle)
+        {
             canvas.Text("-", value, y, Colors.Grey);
-        else
-            canvas.Text(level.Time.ToTimerString(), value, y,
-                TimeColor(level.IsValid, level.Status == LevelTimerStatus.Finished));
+            return;
+        }
+
+        // A finished attempt is compared with what the best was before it.
+        var result = level.Status == LevelTimerStatus.Finished ? runs.LastResult : null;
+        var difference = result is null ? null : result.Run.Time - result.PreviousBest;
+
+        uint color = !level.IsValid || difference > TimeSpan.Zero ? Colors.Red
+            : result is null ? Colors.White
+            : Colors.Green;
+        canvas.Text(level.Time.ToTimerString(), value, y, color);
+
+        if (difference is { } change)
+            canvas.Text(change.ToDifferenceString(), value + canvas.Width / 20, y,
+                result!.IsImprovement ? Colors.Green : Colors.Red);
     }
 
     private void DrawPersonalBest(in Canvas canvas, int label, int value, int y, in GameSnapshot game)
     {
         canvas.Text("PB", label, y, Colors.Grey);
 
-        // A finished attempt is compared with what the best was before it.
         if (level.Status == LevelTimerStatus.Finished && runs.LastResult is { } result)
         {
-            if (result.PreviousBest is not { } previous)
-            {
+            if (result.PreviousBest is { } previous)
+                canvas.Text(previous.ToTimerString(), value, y, Colors.Blue);
+            else
                 canvas.Text("first clear", value, y, Colors.White);
-                return;
-            }
 
-            var difference = result.Run.Time - previous;
-            canvas.Text($"{previous.ToTimerString()} {difference.ToDifferenceString()}", value, y,
-                result.IsImprovement ? Colors.Green : Colors.Red);
             return;
         }
 
         var best = level.Status == LevelTimerStatus.Running
             ? runs.PersonalBest(level.Level, level.Players)
             : runs.PersonalBest(game.Level, game.PlayerCount);
-        canvas.Text(best?.ToTimerString() ?? "-", value, y, Colors.White);
+        canvas.Text(best?.ToTimerString() ?? "-", value, y, Colors.Blue);
     }
-
-    private static uint TimeColor(bool valid, bool finished) =>
-        !valid ? Colors.Red : finished ? Colors.Green : Colors.White;
 }

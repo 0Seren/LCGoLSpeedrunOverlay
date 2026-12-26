@@ -105,9 +105,9 @@ internal sealed class OverlayRuntime : IDeviceListener
         if (finished is { IsImprovement: true })
             _newBestSound.Play();
 
-        var shown = _results.Completed;
+        bool wasUp = _results.IsUp;
         _results.Update(_tracker.State, _game, finished);
-        if (_results.Completed != shown && _results.Completed is not null)
+        if (_results.IsUp && !wasUp)
             _published.Refresh(); // Admins may have added runs since the last level.
 
         UpdateFullRun();

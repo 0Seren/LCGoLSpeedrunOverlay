@@ -16,16 +16,15 @@ internal sealed class LeaderboardPanel(ResultsScreen results, RunRecorder runs) 
 
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
-        if (results.Completed is not { } completed)
-            return;
+        if (results.Completed is { } completed)
+            DrawBoard(canvas, ScreenLayout.PreviousBoard(canvas.Width, canvas.Height), completed.Level, completed.Players, completed);
 
-        DrawBoard(canvas, ScreenLayout.PreviousBoard(canvas.Width, canvas.Height), completed.Level, completed, true);
-
-        if (completed.NextLevel != GameLevel.None)
-            DrawBoard(canvas, ScreenLayout.NextBoard(canvas.Width, canvas.Height), completed.NextLevel, completed, false);
+        if (results.Upcoming != GameLevel.None)
+            DrawBoard(canvas, ScreenLayout.NextBoard(canvas.Width, canvas.Height), results.Upcoming, results.Players, null);
     }
 
-    private void DrawBoard(in Canvas canvas, Rectangle area, GameLevel level, CompletedLevel completed, bool previous)
+    /// <param name="completed">Set for the board of the level just completed.</param>
+    private void DrawBoard(in Canvas canvas, Rectangle area, GameLevel level, int players, CompletedLevel? completed)
     {
         canvas.Fill(area, Colors.PanelBackground);
 
@@ -37,15 +36,15 @@ internal sealed class LeaderboardPanel(ResultsScreen results, RunRecorder runs) 
         int detail = left + width * 3 / 10;
         int note = left + width * 7 / 10;
 
-        var standings = runs.Standings(level, completed.Players);
+        var standings = runs.Standings(level, players);
         var own = standings.FirstOrDefault(standing => standing.Run.RunnerId == runs.RunnerId);
-        var latest = previous ? completed.Result?.Run : null;
+        var latest = completed?.Result?.Run;
 
-        canvas.Text($"{(previous ? "Completed" : "Next")}: {level.FullName()}", left, y, Colors.White);
+        canvas.Text($"{(completed is null ? "Next" : "Completed")}: {level.FullName()}", left, y, Colors.White);
         y += lineHeight * 3 / 2;
 
         // The next level has no run yet, but keeps the line so the two boards stay level.
-        if (previous)
+        if (completed is not null)
             DrawThisRun(canvas, completed.Result, left, detail, width / 4, y);
         y += lineHeight;
 
@@ -78,7 +77,7 @@ internal sealed class LeaderboardPanel(ResultsScreen results, RunRecorder runs) 
             y += lineHeight;
         }
 
-        if (previous && IsNewBest(completed.Result, own))
+        if (completed is not null && IsNewBest(completed.Result, own))
             DrawCelebration(canvas, area);
     }
 

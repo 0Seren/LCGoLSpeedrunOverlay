@@ -44,10 +44,11 @@
 - The first level's IL starts with the game's timer, as a full run does. Other levels start when
   loading ends. A split also counts the time since the previous Level Complete screen.
 - Horizontal splits during play.
-- Leaderboards for the completed and the next level, side by side, go up on the Level Complete screen
-  and stay through the next load, showing the run just done, the runner's best and position. On that
-  screen they sit right of the challenge text, below the score rewards. Not yet seen in game: the
-  placement, completed challenges, and whether the loading screen draws.
+- Leaderboards for the completed and the next level, side by side, are in the top corners from the
+  Level Complete screen until the next load finishes, showing the run just done, the runner's best and
+  position. The owner preferred the corners to keeping the Level Complete screen uncovered. Loading a
+  level from its start (game time 0), from the menu say, shows that level's board too. The game has the
+  new level number by the time the load starts, so a replay is told apart from moving on.
 - Board colours: gold, silver and bronze places, the runner's own best blue, and a slower latest run
   red on its own row. Beating a best raises a flashing banner.
 - The online leaderboard is a Google Sheet that everyone can read and only the owner and admins can

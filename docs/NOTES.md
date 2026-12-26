@@ -122,7 +122,7 @@ signed in player; the partner's name is needed before co-op times go online.
 ## Next
 
 1. More settings (issue #8) as they are needed.
-2. Online leaderboard (#10): the sheet's address goes in `LeaderboardDownload.Sheet` once it exists.
+2. Online leaderboard (#10): the sheet is set up (`LeaderboardDownload.Sheet`) and has no runs yet.
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13), map popups (#2), recording (#9).
 5. Port what is still wanted from the old .NET Framework / LiveSplit version, which is on the

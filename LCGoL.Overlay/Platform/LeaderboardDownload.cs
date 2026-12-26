@@ -8,8 +8,9 @@ namespace LCGoL.Overlay.Platform;
 /// </summary>
 internal sealed partial class LeaderboardDownload(string dataDirectory, Func<string?> address)
 {
-    /// <summary>The community's sheet. Empty until it has been made.</summary>
-    private const string Sheet = "";
+    /// <summary>The community's sheet.</summary>
+    private const string Sheet =
+        "https://docs.google.com/spreadsheets/d/1EQITCJoByBHz0XxfQKUQmlRIayKLuaMuXCEFHKmWPpU/edit";
 
     private readonly Lazy<HttpClient> _client = new(() => new HttpClient
     {

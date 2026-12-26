@@ -19,6 +19,7 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly GameStateTracker _tracker = new();
     private readonly LevelTimer _timer = new(TimeProvider.System);
     private readonly RunRecorder _runs;
+    private readonly ResultsScreen _results = new();
     private readonly RunRules _rules = new(TimeProvider.System);
     private readonly FullRunTimer _fullRun = new(TimeProvider.System);
     private readonly FullRunRecorder _fullRuns;
@@ -51,6 +52,7 @@ internal sealed class OverlayRuntime : IDeviceListener
             new Optional(new SplitsPanel(_fullRun, _fullRuns), () => _settings.Current.ShowSplits),
             new Optional(new LevelTimePanel(_timer, _runs), () => _settings.Current.ShowLevelTime),
             new Optional(new StatusPanel(), () => _settings.Current.ShowDebug),
+            new LeaderboardPanel(_results, _runs),
             new HotkeyHelp(() => _settings.Current),
             new SettingsIndicator(() => _settings.Current));
     }
@@ -94,8 +96,11 @@ internal sealed class OverlayRuntime : IDeviceListener
                       (_timer.IsValid ? "" : " (invalid)"));
         }
 
-        if (timerEvent == LevelTimerEvent.Finished && _runs.Record(_timer).IsImprovement)
+        var finished = timerEvent == LevelTimerEvent.Finished ? _runs.Record(_timer) : null;
+        if (finished is { IsImprovement: true })
             _newBestSound.Play();
+
+        _results.Update(_tracker.State, _game, finished);
 
         UpdateFullRun();
         _renderer.Draw(device, _tracker.State, _game);

@@ -4,6 +4,25 @@ namespace LCGoL.Core.Formatting;
 
 public static class LevelNames
 {
+    public static string FullName(this GameLevel level) => level switch
+    {
+        GameLevel.TempleOfLight => "Temple of Light",
+        GameLevel.TempleGrounds => "Temple Grounds",
+        GameLevel.SpiderTomb => "Spider Tomb",
+        GameLevel.TheSummoning => "The Summoning",
+        GameLevel.ForgottenGate => "Forgotten Gate",
+        GameLevel.ToxicSwamp => "Toxic Swamp",
+        GameLevel.FloodedPassage => "Flooded Passage",
+        GameLevel.TheJawsOfDeath => "The Jaws of Death",
+        GameLevel.TwistingBridge => "Twisting Bridge",
+        GameLevel.FieryDepths => "Fiery Depths",
+        GameLevel.BellyOfTheBeast => "Belly of the Beast",
+        GameLevel.StrongholdPassage => "Stronghold Passage",
+        GameLevel.TheMirrorsWake => "The Mirror's Wake",
+        GameLevel.XolotlsStronghold => "Xolotl's Stronghold",
+        _ => "-",
+    };
+
     /// <summary>A name short enough for a split column.</summary>
     public static string ShortName(this GameLevel level) => level switch
     {

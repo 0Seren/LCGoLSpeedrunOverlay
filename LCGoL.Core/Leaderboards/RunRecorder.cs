@@ -18,6 +18,11 @@ public sealed class RunRecorder(RunHistory history, Runner runner, TimeProvider 
 
     public RunResult? LastResult { get; private set; }
 
+    public string RunnerId => runner.Id;
+
+    public IReadOnlyList<Standing> Standings(GameLevel level, int players) =>
+        Leaderboard.Standings(history.Entries, BoardFor(level, players));
+
     public TimeSpan? PersonalBest(GameLevel level, int players) =>
         Leaderboard.PersonalBest(history.Entries, BoardFor(level, players), runner.Id)?.Time;
 

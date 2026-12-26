@@ -1,5 +1,8 @@
 namespace LCGoL.Core.Leaderboards;
 
+/// <param name="Position">Counted from 1.</param>
+public readonly record struct Standing(int Position, RunRecord Run);
+
 /// <summary>Rules for comparing runs, whichever source they came from.</summary>
 public static class Leaderboard
 {
@@ -18,5 +21,31 @@ public static class Leaderboard
         }
 
         return best;
+    }
+
+    /// <summary>Each runner's fastest valid run on a board, fastest first. A tie goes to the earlier run.</summary>
+    public static IReadOnlyList<Standing> Standings(IReadOnlyList<RunRecord> entries, Board board) =>
+    [
+        .. entries
+            .Where(run => run.IsValid && run.Board == board)
+            .OrderBy(run => run.TimeMilliseconds)
+            .ThenBy(run => run.Date)
+            .DistinctBy(run => run.RunnerId)
+            .Select((run, index) => new Standing(index + 1, run)),
+    ];
+
+    /// <summary>
+    /// The top of the standings in <paramref name="rows"/> rows. A runner placed below them takes the last row.
+    /// </summary>
+    public static IReadOnlyList<Standing> Top(IReadOnlyList<Standing> standings, int rows, string runnerId)
+    {
+        var top = standings.Take(rows).ToList();
+        foreach (var standing in standings.Skip(rows))
+        {
+            if (standing.Run.RunnerId == runnerId)
+                top[^1] = standing;
+        }
+
+        return top;
     }
 }

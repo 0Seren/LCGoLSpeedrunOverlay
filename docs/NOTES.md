@@ -174,3 +174,7 @@ screen (`MessageKind.Prepare`), and the recorder encodes real frames as it start
 not begin with first-time work. A restart with no loading screen still creates them at the start.
 
 Present is hooked from the game's own device and swap chain, not `EndScene`, which runs twice a frame.
+
+Loading The Summoning from the main menu, the game shows no frame for about 0.3 s just after the load ends,
+with recording off too (measured 27 December 2026), so it is not the recorder. Restarting from the Level
+Complete screen showed no such pause. The level timer is already running, so the pause counts.

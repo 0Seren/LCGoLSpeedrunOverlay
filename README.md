@@ -8,11 +8,12 @@ times for individual levels (IL) and full game runs with splits, and keeps your 
 Download the latest zip from the releases page, extract it, and run `LCGoL.Launcher.exe` before or
 after starting the game. Press Enter in the launcher to stop the overlay.
 
-| Key | Shows or hides |
+| Key | Shows, hides or changes |
 |---|---|
 | F6 | Level (IL) time and best, left of Lara's portrait |
 | F7 | Full run splits, along the bottom left |
 | F8 | Debug panel, bottom right. Attempts do not count while it is shown |
+| F9 | Recording: 1080p, 720p, off. Takes effect from the next level started |
 
 The main menu lists these keys and what is on.
 

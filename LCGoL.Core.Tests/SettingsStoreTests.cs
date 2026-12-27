@@ -22,6 +22,18 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Cycles_recording_through_1080p_720p_and_off()
+    {
+        var full = new OverlaySettings { RecordVideos = false }.WithNextRecording(0);
+        var smaller = full.WithNextRecording(1080);
+        var off = smaller.WithNextRecording(720);
+
+        Assert.Equal((true, "1080p"), (full.RecordVideos, full.VideoResolution));
+        Assert.Equal((true, "720p"), (smaller.RecordVideos, smaller.VideoResolution));
+        Assert.False(off.RecordVideos);
+    }
+
+    [Fact]
     public async Task Remembers_changes()
     {
         var store = Open();

@@ -28,7 +28,7 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly NewBestSound _newBestSound;
     private readonly OverlayRenderer _renderer;
     private readonly SettingsStore _settings;
-    private readonly Hotkeys _hotkeys = new(Hotkeys.F6, Hotkeys.F7, Hotkeys.F8);
+    private readonly Hotkeys _hotkeys = new(Hotkeys.F6, Hotkeys.F7, Hotkeys.F8, Hotkeys.F9);
     private readonly LevelRecording _recording = new();
     private readonly VideoRecorder _video = new();
     private Device9 _device;
@@ -133,6 +133,7 @@ internal sealed class OverlayRuntime : IDeviceListener
             Hotkeys.F6 => current with { ShowLevelTime = !current.ShowLevelTime },
             Hotkeys.F7 => current with { ShowSplits = !current.ShowSplits },
             Hotkeys.F8 => current with { ShowDebug = !current.ShowDebug },
+            Hotkeys.F9 => current.WithNextRecording(RecordingHeight()),
             _ => current,
         };
 
@@ -140,6 +141,7 @@ internal sealed class OverlayRuntime : IDeviceListener
             return;
 
         _settings.Change(changed);
+        _recordingStatus = null; // The menu says what was chosen.
         Log.Write($"Settings changed: {changed}");
     }
 
@@ -193,7 +195,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         try
         {
             return Recordings.Plan(_settings.Current) is { } plan
-                ? ($"Recording levels: {plan.Height}p", false)
+                ? ($"Recording: {plan.Height}p" + (_settings.Current.VideoResolution is "1080p" or "720p" ? "" : " (auto)"), false)
                 : ("Not recording: low disk space", true);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
@@ -213,6 +215,18 @@ internal sealed class OverlayRuntime : IDeviceListener
         }
 
         _video.Capture(_device);
+    }
+
+    private int RecordingHeight()
+    {
+        try
+        {
+            return Recordings.Plan(_settings.Current)?.Height ?? 720;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return 720;
+        }
     }
 
     private void UpdateFullRun()

@@ -26,7 +26,7 @@ internal sealed class HotkeyHelp(Func<OverlaySettings> settings, Func<(string Te
             current.ShowDebug ? Colors.Red : Colors.White);
 
         if (recording() is var (text, problem))
-            canvas.Text(text, left, top + 3 * lineHeight, problem ? Colors.Red : Colors.White);
+            canvas.Text($"F9  {text}", left, top + 3 * lineHeight, problem ? Colors.Red : Colors.White);
     }
 
     private static string OnOff(bool on) => on ? "on" : "off";

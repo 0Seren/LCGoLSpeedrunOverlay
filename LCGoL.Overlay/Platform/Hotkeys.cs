@@ -10,6 +10,7 @@ internal sealed partial class Hotkeys(params int[] keys)
     public const int F6 = 0x75;
     public const int F7 = 0x76;
     public const int F8 = 0x77;
+    public const int F9 = 0x78;
 
     private readonly bool[] _down = new bool[keys.Length];
 

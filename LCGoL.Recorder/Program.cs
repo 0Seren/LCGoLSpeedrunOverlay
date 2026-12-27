@@ -21,10 +21,11 @@ try
     WarmUp();
     using var channel = FrameChannel.Create(FrameChannel.NameFor(gameId));
     using var recorder = new Recorder(gameId, Log);
+    using var inbox = new Inbox(channel);
 
     var stop = Task.Run(() => Console.In.ReadToEnd());
     Log("Recorder ready.");
-    Run(channel, recorder, game, stop);
+    Run(inbox, recorder, game, stop);
     return 0;
 }
 catch (Exception e)
@@ -52,17 +53,15 @@ void WarmUp()
     }
 }
 
-unsafe void Run(FrameChannel channel, Recorder recorder, Process game, Task stop)
+void Run(Inbox inbox, Recorder recorder, Process game, Task stop)
 {
     while (!stop.IsCompleted && !game.HasExited)
     {
-        bool idle = true;
-        while (channel.TryPeek(out var message, out byte* payload))
+        if (inbox.TryTake(out var item, TimeSpan.FromMilliseconds(5)))
         {
-            idle = false;
             try
             {
-                recorder.Handle(message, payload);
+                recorder.Handle(item.Message, item.Payload.AsSpan(0, item.Message.PayloadLength));
             }
             catch (Exception e)
             {
@@ -70,12 +69,9 @@ unsafe void Run(FrameChannel channel, Recorder recorder, Process game, Task stop
                 recorder.Dispose();
             }
 
-            channel.Advance();
-            recorder.ReadAudio();
+            inbox.Recycle(item);
         }
 
         recorder.ReadAudio();
-        if (idle)
-            Thread.Sleep(2);
     }
 }

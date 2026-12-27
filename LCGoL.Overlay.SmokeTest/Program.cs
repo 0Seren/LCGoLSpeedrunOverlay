@@ -63,7 +63,7 @@ if (option >= 0 && option + 1 < args.Length)
         RedirectStandardInput = true,
     };
     using var recorder = Process.Start(start)!;
-    Thread.Sleep(1000); // Let it create the channel.
+    Thread.Sleep(3000); // Let it load the encoder and create the channel.
 
     Check("recording: starts", overlay.Start());
     device.RunFrames(TimeSpan.FromSeconds(3));

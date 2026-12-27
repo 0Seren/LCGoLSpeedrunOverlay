@@ -27,6 +27,9 @@ internal static unsafe partial class DeviceHooks
         var (endScene, reset) = FindFunctions();
         _endScene = new Detour(endScene);
         _reset = new Detour(reset);
+        // Present is hooked later, from the game's device, and again after every install.
+        _devicePresent = _swapChainPresent = null;
+        _presentHooked = false;
 
         // The listener must be in place before the first hooked call can arrive.
         _listener = listener;

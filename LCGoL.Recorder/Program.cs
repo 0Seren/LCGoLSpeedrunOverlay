@@ -18,6 +18,7 @@ try
 {
     using var game = Process.GetProcessById(gameId);
     Com.Check(MediaFoundation.MFStartup(0x00020070, 0), "MFStartup");
+    WarmUp();
     using var channel = FrameChannel.Create(FrameChannel.NameFor(gameId));
     using var recorder = new Recorder(gameId, Log);
 
@@ -30,6 +31,25 @@ catch (Exception e)
 {
     Log($"Recorder stopped: {e}");
     return 1;
+}
+
+// Loading the encoder takes about a second the first time. Do that now, not as the first level starts,
+// and before the channel exists so that nothing is sent meanwhile.
+void WarmUp()
+{
+    var path = Path.Combine(Path.GetDirectoryName(logPath)!, $"warmup-{Environment.ProcessId}.mp4");
+    try
+    {
+        using (new Mp4Writer(path, 1920, 1080))
+        {
+        }
+
+        File.Delete(path);
+    }
+    catch (Exception e)
+    {
+        Log($"The encoder did not load: {e.Message}");
+    }
 }
 
 unsafe void Run(FrameChannel channel, Recorder recorder, Process game, Task stop)

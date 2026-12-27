@@ -40,6 +40,7 @@ internal sealed unsafe class Mp4Writer : IDisposable
 
         nint videoOut = VideoType(MF.H264, width, height);
         MF.Set(videoOut, MF.AverageBitRate, (uint)(BitRateAt1080 * (long)width * height / (1920 * 1080)));
+        MF.Set(videoOut, MF.Profile, 100u); // High: better looking than the default for the same size.
         _video = AddStream(videoOut);
 
         nint audioOut = AudioType(MF.Aac);

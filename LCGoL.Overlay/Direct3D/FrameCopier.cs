@@ -2,20 +2,37 @@ using Slot = LCGoL.Overlay.Direct3D.Direct3DDevice9FunctionOrdinals;
 
 namespace LCGoL.Overlay.Direct3D;
 
+/// <summary>A frame that has arrived in system memory. Valid until its buffer is released.</summary>
+internal readonly record struct LockedFrame(int Buffer, nint Pixels, int Pitch, long Time);
+
 /// <summary>
-/// Reads finished frames back from the graphics card at a chosen size. Each comes out two frames after it
-/// went in: by then the card has drawn it, so reading it does not make the game wait for the card.
+/// Reads frames back from the graphics card without waiting for it, as OBS does: the copy is asked for, and
+/// the result is only touched once the card says it has finished. Several are under way at once.
+/// Everything here is for the render thread.
 /// </summary>
 internal sealed unsafe class FrameCopier : IDisposable
 {
     private const uint Format = 22; // D3DFMT_X8R8G8B8
-    private const int Delay = 2;
+    private const int EventQuery = 8;
+    private const int Buffers = 6;
+
+    private enum Stage
+    {
+        Free,
+        Copying, // the card is working on it
+        Locked,  // handed out
+    }
+
+    private struct Entry
+    {
+        public nint Scaled, Readable, Finished;
+        public Stage Stage;
+        public long Time;
+    }
 
     private readonly Device9 _device;
-    private readonly nint[] _stages = new nint[Delay + 1];
-    private readonly long[] _times = new long[Delay + 1];
-    private readonly nint _readable;
-    private long _count;
+    private readonly Entry[] _entries = new Entry[Buffers];
+    private int _next, _oldest;
 
     public int Width { get; }
     public int Height { get; }
@@ -28,61 +45,81 @@ internal sealed unsafe class FrameCopier : IDisposable
 
         var createTarget = (delegate* unmanaged[Stdcall]<nint, int, int, uint, uint, uint, int, nint*, nint, int>)Method(Slot.CreateRenderTarget);
         var createPlain = (delegate* unmanaged[Stdcall]<nint, int, int, uint, uint, nint*, nint, int>)Method(Slot.CreateOffscreenPlainSurface);
+        var createQuery = (delegate* unmanaged[Stdcall]<nint, int, nint*, int>)Method(Slot.CreateQuery);
 
-        for (int i = 0; i < _stages.Length; i++)
+        for (int i = 0; i < Buffers; i++)
         {
-            nint target = 0;
-            Check(createTarget(_device.Pointer, width, height, Format, 0, 0, 0, &target, 0), "CreateRenderTarget");
-            _stages[i] = target;
+            nint scaled = 0, readable = 0, finished = 0;
+            Check(createTarget(_device.Pointer, width, height, Format, 0, 0, 0, &scaled, 0), "CreateRenderTarget");
+            _entries[i].Scaled = scaled;
+            Check(createPlain(_device.Pointer, width, height, Format, 2 /* system memory */, &readable, 0), "CreateOffscreenPlainSurface");
+            _entries[i].Readable = readable;
+            Check(createQuery(_device.Pointer, EventQuery, &finished), "CreateQuery");
+            _entries[i].Finished = finished;
         }
-
-        nint readable = 0;
-        Check(createPlain(_device.Pointer, width, height, Format, 2 /* system memory */, &readable, 0), "CreateOffscreenPlainSurface");
-        _readable = readable;
     }
 
-    /// <summary>Takes a copy of the back buffer, scaling it, without waiting for it.</summary>
-    public void Push(nint backBuffer, long time)
+    /// <summary>Asks for a copy of the back buffer, scaled. False if every buffer is still in use.</summary>
+    public bool TryBegin(nint backBuffer, long time)
     {
-        int stage = (int)(_count % _stages.Length);
-        var stretch = (delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, uint, int>)Method(Slot.StretchRect);
-        Check(stretch(_device.Pointer, backBuffer, 0, _stages[stage], 0, 2 /* linear */), "StretchRect");
-        _times[stage] = time;
-        _count++;
-    }
-
-    /// <summary>
-    /// Writes the oldest held frame into <paramref name="pixels"/>, top row first with no gaps.
-    /// False until enough frames have been pushed.
-    /// </summary>
-    public bool TryRead(byte* pixels, out long time)
-    {
-        time = 0;
-        if (_count <= Delay)
+        ref var entry = ref _entries[_next];
+        if (entry.Stage != Stage.Free)
             return false;
 
-        int stage = (int)(_count % _stages.Length);
+        var stretch = (delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, uint, int>)Method(Slot.StretchRect);
+        Check(stretch(_device.Pointer, backBuffer, 0, entry.Scaled, 0, 2 /* linear */), "StretchRect");
         var read = (delegate* unmanaged[Stdcall]<nint, nint, nint, int>)Method(Slot.GetRenderTargetData);
-        Check(read(_device.Pointer, _stages[stage], _readable), "GetRenderTargetData");
+        Check(read(_device.Pointer, entry.Scaled, entry.Readable), "GetRenderTargetData");
+
+        // D3DISSUE_END: the query answers once everything before this point is done.
+        Check(((delegate* unmanaged[Stdcall]<nint, uint, int>)Com.Method(entry.Finished, 6))(entry.Finished, 1), "Issue");
+
+        entry.Stage = Stage.Copying;
+        entry.Time = time;
+        _next = (_next + 1) % Buffers;
+        return true;
+    }
+
+    /// <summary>The oldest frame that has arrived, if any. Never waits.</summary>
+    public bool TryTake(out LockedFrame frame)
+    {
+        frame = default;
+        ref var entry = ref _entries[_oldest];
+        if (entry.Stage != Stage.Copying
+            || ((delegate* unmanaged[Stdcall]<nint, void*, uint, uint, int>)Com.Method(entry.Finished, 7))(entry.Finished, null, 0, 0) != 0)
+        {
+            return false;
+        }
 
         // D3DLOCKED_RECT: pitch, then the address of the pixels.
         nint* locked = stackalloc nint[2];
-        Check(((delegate* unmanaged[Stdcall]<nint, nint*, nint, uint, int>)Com.Method(_readable, 13))(_readable, locked, 0, 0x10), "LockRect");
-        int row = Width * 4;
-        for (int y = 0; y < Height; y++)
-            Buffer.MemoryCopy((byte*)locked[1] + y * locked[0], pixels + (long)y * row, row, row);
+        Check(((delegate* unmanaged[Stdcall]<nint, nint*, nint, uint, int>)Com.Method(entry.Readable, 13))(
+            entry.Readable, locked, 0, 0x10 /* read only */), "LockRect");
 
-        ((delegate* unmanaged[Stdcall]<nint, int>)Com.Method(_readable, 14))(_readable);
-        time = _times[stage];
+        entry.Stage = Stage.Locked;
+        frame = new(_oldest, locked[1], (int)locked[0], entry.Time);
+        _oldest = (_oldest + 1) % Buffers;
         return true;
+    }
+
+    public void Release(int buffer)
+    {
+        ref var entry = ref _entries[buffer];
+        ((delegate* unmanaged[Stdcall]<nint, int>)Com.Method(entry.Readable, 14))(entry.Readable);
+        entry.Stage = Stage.Free;
     }
 
     public void Dispose()
     {
-        foreach (var stage in _stages)
-            Com.Release(stage);
+        for (int i = 0; i < Buffers; i++)
+        {
+            if (_entries[i].Stage == Stage.Locked)
+                Release(i);
 
-        Com.Release(_readable);
+            Com.Release(_entries[i].Finished);
+            Com.Release(_entries[i].Readable);
+            Com.Release(_entries[i].Scaled);
+        }
     }
 
     private nint Method(Slot slot) => Com.Method(_device.Pointer, (int)slot);

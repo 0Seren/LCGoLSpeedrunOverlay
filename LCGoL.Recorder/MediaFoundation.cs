@@ -8,6 +8,7 @@ internal static unsafe partial class MediaFoundation
     public static readonly Guid MajorType = new("48eba18e-f8c9-4687-bf11-0a74c9f96a8f");
     public static readonly Guid SubType = new("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
     public static readonly Guid AverageBitRate = new("20332624-fb0d-4d9e-bd0d-cbf6786c102e");
+    public static readonly Guid Profile = new("ad76a80b-2d5c-4e0b-b375-64e520137036");
     public static readonly Guid InterlaceMode = new("e2724bb8-e676-4806-b4b2-a8d6efb44ccd");
     public static readonly Guid FrameSize = new("1652c33d-d6b2-4012-b834-72030849a37d");
     public static readonly Guid FrameRate = new("c459a2e8-3d2c-4e44-b132-fee5156c7bb0");

@@ -1,5 +1,6 @@
-// Usage: LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> [screenshot.png]
+// Usage: LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> [screenshot.png] [--recorder <LCGoL.Recorder.exe>]
 // Checks that the hooks install, draw, survive a device reset, stop and start again.
+using System.Diagnostics;
 using LCGoL.Overlay.SmokeTest;
 
 if (args.Length == 0)
@@ -37,7 +38,7 @@ for (int round = 1; round <= 2; round++)
     device.RunFrames(TimeSpan.FromSeconds(2));
     Check($"round {round}: draws", Drawn());
 
-    if (args.Length > 1)
+    if (args.Length > 1 && !args[1].StartsWith('-'))
         device.SaveBackBuffer(Path.GetFullPath(args[1]));
 
     Check($"round {round}: device resets", device.Reset());
@@ -47,6 +48,34 @@ for (int round = 1; round <= 2; round++)
     overlay.Stop();
     device.RunFrames(TimeSpan.FromMilliseconds(200));
     Check($"round {round}: stops drawing", !Drawn());
+}
+
+// Recording, through the real hooks and recorder.
+int option = Array.IndexOf(args, "--recorder");
+if (option >= 0 && option + 1 < args.Length)
+{
+    var video = Path.Combine(data, "test.mp4");
+    Environment.SetEnvironmentVariable("LCGOL_RECORD_TEST", video);
+
+    var start = new ProcessStartInfo(Path.GetFullPath(args[option + 1]), [Environment.ProcessId.ToString()])
+    {
+        UseShellExecute = false,
+        RedirectStandardInput = true,
+    };
+    using var recorder = Process.Start(start)!;
+    Thread.Sleep(1000); // Let it create the channel.
+
+    Check("recording: starts", overlay.Start());
+    device.RunFrames(TimeSpan.FromSeconds(3));
+    Check("recording: device resets", device.Reset());
+    device.RunFrames(TimeSpan.FromSeconds(1));
+    overlay.Stop();
+    device.RunFrames(TimeSpan.FromSeconds(2));
+
+    recorder.StandardInput.Close();
+    recorder.WaitForExit(TimeSpan.FromSeconds(10));
+    long size = File.Exists(video) ? new FileInfo(video).Length : 0;
+    Check($"recording: wrote a video ({size / 1000} KB)", size > 10_000);
 }
 
 Directory.Delete(data, recursive: true);

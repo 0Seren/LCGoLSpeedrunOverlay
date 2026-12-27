@@ -14,6 +14,12 @@ internal static unsafe partial class DeviceHooks
 {
     private static Detour? _endScene;
     private static Detour? _reset;
+    private static Detour? _devicePresent;
+    private static Detour? _swapChainPresent;
+    private static bool _presentHooked;
+
+    [ThreadStatic]
+    private static int _presenting; // One Present may call the other; a frame must be seen once.
     private static IDeviceListener? _listener;
 
     public static void Install(IDeviceListener listener)
@@ -36,7 +42,8 @@ internal static unsafe partial class DeviceHooks
     public static void Remove()
     {
         _listener = null;
-        bool restored = (_endScene?.Disable() ?? true) & (_reset?.Disable() ?? true);
+        bool restored = (_endScene?.Disable() ?? true) & (_reset?.Disable() ?? true)
+                        & (_devicePresent?.Disable() ?? true) & (_swapChainPresent?.Disable() ?? true);
         Log.Write(restored ? "Hooks removed." : "Hooks disabled, but left in place because another hook sits on top.");
     }
 
@@ -46,6 +53,9 @@ internal static unsafe partial class DeviceHooks
         var listener = _listener;
         try
         {
+            if (!_presentHooked && listener is not null)
+                HookPresent(new Device9(device));
+
             listener?.OnEndScene(new Device9(device));
         }
         catch (Exception e)
@@ -55,6 +65,75 @@ internal static unsafe partial class DeviceHooks
         }
 
         return ((delegate* unmanaged[Stdcall]<nint, int>)_endScene!.Trampoline)(device);
+    }
+
+    // The addresses come from the game's own device: the throwaway one has no swap chain.
+    private static void HookPresent(Device9 device)
+    {
+        _presentHooked = true;
+        try
+        {
+            if (!device.TryGetSwapChain(out nint swapChain))
+                throw new InvalidOperationException("GetSwapChain failed");
+
+            _devicePresent = new Detour(Com.Method(device.Pointer, (int)Slot.Present));
+            _swapChainPresent = new Detour(Com.Method(swapChain, 3));
+            Com.Release(swapChain);
+
+            _devicePresent.Enable((nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)&DevicePresentHook);
+            _swapChainPresent.Enable((nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, uint, int>)&SwapChainPresentHook);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Recording is not available: {e.Message}");
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static int DevicePresentHook(nint device, nint source, nint destination, nint window, nint region)
+    {
+        Presenting();
+        try
+        {
+            return ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)_devicePresent!.Trampoline)(
+                device, source, destination, window, region);
+        }
+        finally
+        {
+            _presenting--;
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static int SwapChainPresentHook(
+        nint swapChain, nint source, nint destination, nint window, nint region, uint flags)
+    {
+        Presenting();
+        try
+        {
+            return ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, uint, int>)_swapChainPresent!.Trampoline)(
+                swapChain, source, destination, window, region, flags);
+        }
+        finally
+        {
+            _presenting--;
+        }
+    }
+
+    private static void Presenting()
+    {
+        if (_presenting++ > 0)
+            return;
+
+        var listener = _listener;
+        try
+        {
+            listener?.OnPresent();
+        }
+        catch (Exception e)
+        {
+            listener?.OnError(e);
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]

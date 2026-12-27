@@ -1,6 +1,7 @@
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
 using LCGoL.Core.Leaderboards;
+using LCGoL.Core.Recording;
 using LCGoL.Core.Settings;
 using LCGoL.Core.Timing;
 using LCGoL.Overlay.Diagnostics;
@@ -28,6 +29,11 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly OverlayRenderer _renderer;
     private readonly SettingsStore _settings;
     private readonly Hotkeys _hotkeys = new(Hotkeys.F6, Hotkeys.F7, Hotkeys.F8);
+    private readonly LevelRecording _recording = new();
+    private readonly VideoRecorder _video = new();
+    private Device9 _device;
+    private string? _recordingTest = Environment.GetEnvironmentVariable("LCGOL_RECORD_TEST");
+    private bool _testing;
 
     private GameSnapshot _game;
     private volatile bool _stopRequested;
@@ -78,6 +84,7 @@ internal sealed class OverlayRuntime : IDeviceListener
             return;
         }
 
+        _device = device;
         ApplyHotkeys();
 
         _game = _reader.Read(_game);
@@ -110,6 +117,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         if (_results.IsUp && !wasUp)
             _published.Refresh(); // Admins may have added runs since the last level.
 
+        UpdateRecording(timerEvent);
         UpdateFullRun();
         _renderer.Draw(device, _tracker.State, _game);
     }
@@ -133,6 +141,33 @@ internal sealed class OverlayRuntime : IDeviceListener
         Log.Write($"Settings changed: {changed}");
     }
 
+    private void UpdateRecording(LevelTimerEvent timerEvent)
+    {
+        var step = _recording.Update(timerEvent, _tracker.State, RecordingClock.Now);
+        if (step.End is { } end)
+            _video.End(end.Keep, end.HoldUntil);
+
+        if (step.Start)
+        {
+            var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+            _video.Start(Path.Combine(videos, "LCGoL", "Test",
+                $"{_timer.Level.ShortName()}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.mp4"));
+        }
+    }
+
+    public void OnPresent()
+    {
+        // The smoke test has no game to start a level with.
+        if (_recordingTest is { } path)
+        {
+            _video.Start(path);
+            _recordingTest = null;
+            _testing = true;
+        }
+
+        _video.Capture(_device);
+    }
+
     private void UpdateFullRun()
     {
         var signals = _rules.Update(_tracker.State, _game);
@@ -149,6 +184,7 @@ internal sealed class OverlayRuntime : IDeviceListener
 
     public void OnBeforeReset()
     {
+        _video.Release();
         _renderer.Dispose();
 
         if (_stopRequested)
@@ -163,6 +199,10 @@ internal sealed class OverlayRuntime : IDeviceListener
 
     private void Shutdown()
     {
+        if (_testing)
+            _video.End(keep: true, RecordingClock.Now);
+
+        _video.Dispose();
         _renderer.Dispose();
         DeviceHooks.Remove();
     }

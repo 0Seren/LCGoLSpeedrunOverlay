@@ -26,6 +26,15 @@ internal readonly unsafe struct Device9(nint pointer)
 
     private nint Method(Slot slot) => Com.Method(Pointer, (int)slot);
 
+    /// <summary>The device's own swap chain. The caller must release it.</summary>
+    public bool TryGetSwapChain(out nint swapChain)
+    {
+        nint result = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, uint, nint*, int>)Method(Slot.GetSwapChain))(Pointer, 0, &result);
+        swapChain = result;
+        return hr >= 0;
+    }
+
     /// <summary>The caller must release the surface.</summary>
     public bool TryGetBackBuffer(out nint surface)
     {

@@ -27,6 +27,10 @@ Process? game;
 while ((game = Process.GetProcessesByName("lcgol").FirstOrDefault()) is null || game.MainWindowHandle == 0)
     Thread.Sleep(250);
 
+var recorderLogPath = Path.Combine(workDirectory, "recorder.log");
+Housekeeping.RotateLog(recorderLogPath);
+var recorderLog = new LogTail(recorderLogPath);
+using var recorder = Recorder.TryStart(game.Id);
 var log = new LogTail(logPath);
 var injector = new OverlayInjector(game, workDirectory);
 
@@ -36,6 +40,7 @@ Console.WriteLine(started ? "Overlay started. Press Enter to stop it." : "The ov
 var enter = Task.Run(Console.ReadLine);
 while (!enter.IsCompleted && !game.HasExited)
 {
+    recorderLog.PrintNewLines();
     log.PrintNewLines();
     Thread.Sleep(500);
 }
@@ -46,6 +51,8 @@ if (!game.HasExited)
     Thread.Sleep(250); // The game stops the overlay on its next frame; give it time to log that.
 }
 
+recorder?.Stop();
+recorderLog.PrintNewLines();
 log.PrintNewLines();
 
 // If the game has gone, so can the copy it was using.

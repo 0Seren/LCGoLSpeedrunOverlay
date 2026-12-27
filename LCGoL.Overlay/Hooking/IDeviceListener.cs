@@ -7,6 +7,9 @@ internal interface IDeviceListener
 {
     void OnEndScene(Device9 device);
 
+    /// <summary>A finished frame is about to be shown.</summary>
+    void OnPresent();
+
     /// <summary>Everything held in video memory must be released here, or the reset fails.</summary>
     void OnBeforeReset();
 

@@ -139,3 +139,26 @@ the launcher and the overlay. The smoke test does not run there (no graphics car
 
 The owner's autosave pack for practice saves is outside the repository, in their Downloads folder
 (`LcGoLARC_*`, one `autosave.lcgolsave` per level). Saves live in `<Steam>\userdata\<id>\35150\remote`.
+
+## Recording level attempts (#9)
+
+Agreed with the owner:
+
+- Videos of level (IL) attempts, during full runs too; no full run videos yet. Audio is required.
+- 60 FPS; 1080p by default with 720p as a choice, or Auto by free space (50 GB or more: 1080p; 10 to
+  50 GB: 720p; less: no recording).
+- Keep the last 3 and the fastest 3 recorded attempts per level, in `Videos\LCGoL\ILs\<level>\Recent` and
+  `PBs`. Invalid runs never go in PBs. A video in both can be a hard link.
+- Folder limit of 30 GB or a quarter of free space, whichever is less; delete only our own files, Recent
+  before PBs. The folder must be choosable (another drive).
+- Longest recording by free space: 10 minutes under 50 GB, 20 up to 500 GB, 30 above.
+- The last picture of the Level Complete screen is held until it has been up 5 seconds.
+
+So far there is only a test version: every attempt, 1080p60, to `Videos\LCGoL\Test`, 20 minutes at most,
+nothing deleted. The release does not include `LCGoL.Recorder.exe`, and without it nothing records.
+
+How it works: the overlay copies each presented frame (two frames late, so it never waits for the graphics
+card) into shared memory (`FrameChannel`). The 64-bit recorder encodes it with Media Foundation and takes
+the game's audio alone by process loopback. Its log is `%TEMP%\LCGoLOverlay\recorder.log`.
+
+Present is hooked from the game's own device and swap chain, not `EndScene`, which runs twice a frame.

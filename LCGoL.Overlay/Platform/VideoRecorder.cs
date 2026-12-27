@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LCGoL.Core.Leaderboards;
 using LCGoL.Core.Recording;
 using LCGoL.Overlay.Diagnostics;
 using LCGoL.Overlay.Direct3D;
@@ -16,31 +17,56 @@ internal sealed class VideoRecorder : IDisposable
     private FrameCopier? _copier;
     private string? _path;
     private bool _announced;
-    private int _width, _height;
+    private int _width, _height, _maxHeight;
     private FramePacer _pacer = new();
 
     // Time taken on the game's render thread.
     private int _frames, _skipped;
     private double _total, _worst;
 
-    public void Start(string path)
+    /// <summary>True if there is a recorder to send to.</summary>
+    public bool Connect()
     {
         if (_sender is null && FrameChannel.TryOpen(FrameChannel.NameFor(Environment.ProcessId)) is { } channel)
             _sender = new FrameSender(channel);
 
-        if (_sender is null)
+        return _sender is not null;
+    }
+
+    public void Start(string path, int maxHeight)
+    {
+        if (!Connect())
         {
             Log.Write("Not recording: the recorder is not running.");
             return;
         }
 
-        _sender.TakeStatistics();
+        _maxHeight = maxHeight;
+        _sender!.TakeStatistics();
         _path = path;
         _announced = false;
         _pacer = new();
         _frames = _skipped = 0;
         _total = _worst = 0;
         Log.Write($"Recording to {path}");
+    }
+
+    /// <summary>The level was completed: tells the recorder how to file the video.</summary>
+    public void Finished(RunRecord run, int players, long holdUntil, long folderLimit)
+    {
+        if (_path is null || !_announced)
+            return;
+
+        _sender!.Send(new Message
+        {
+            Kind = MessageKind.Result,
+            Level = (int)run.Level,
+            Players = players,
+            Valid = run.IsValid ? 1 : 0,
+            ResultMilliseconds = run.TimeMilliseconds,
+            HoldUntil = holdUntil,
+            FolderLimit = folderLimit,
+        });
     }
 
     public void End(bool keep, long holdUntil)
@@ -143,7 +169,7 @@ internal sealed class VideoRecorder : IDisposable
                 if (!Surface9.TryGetSize(backBuffer, out int width, out int height))
                     return;
 
-                double scale = Math.Min(1, Math.Min(1920.0 / width, 1080.0 / height));
+                double scale = Math.Min(1, Math.Min(_maxHeight * 16.0 / 9 / width, (double)_maxHeight / height));
                 _width = (int)(width * scale) & ~1;
                 _height = (int)(height * scale) & ~1;
                 _sender!.Send(new Message { Kind = MessageKind.Start, Width = _width, Height = _height }, _path!);

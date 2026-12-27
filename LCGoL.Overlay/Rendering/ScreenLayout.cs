@@ -27,7 +27,7 @@ internal static class ScreenLayout
         new((int)(width * 0.575), (int)(height * 0.916), width, height);
 
     public static Rectangle HotkeyHelp(int width, int height) =>
-        new((int)(width * 0.83), (int)(height * 0.737), width, (int)(height * 0.81));
+        new((int)(width * 0.83), (int)(height * 0.718), width, (int)(height * 0.81));
 
     /// <summary>
     /// Above the stone border along the bottom, so that it covers moving scenery: a splice is easier to

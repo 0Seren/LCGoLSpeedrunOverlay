@@ -8,7 +8,10 @@ namespace LCGoL.Core.Recording;
 public readonly record struct RecordingEnd(bool Keep, long HoldUntil);
 
 /// <summary>What to do with the recorder now. An end, if any, comes before a start.</summary>
-public readonly record struct RecordingStep(RecordingEnd? End, bool Start);
+/// <param name="FinishedUntil">
+/// Set when the level has just been completed: the video is now to be kept, with its last picture held until then.
+/// </param>
+public readonly record struct RecordingStep(RecordingEnd? End, bool Start, long? FinishedUntil = null);
 
 /// <summary>
 /// One video per finished level attempt: from the level timer starting until a few seconds into the Level
@@ -17,16 +20,19 @@ public readonly record struct RecordingStep(RecordingEnd? End, bool Start);
 public sealed class LevelRecording
 {
     private const long ResultShown = 5 * RecordingClock.PerSecond;
-    private const long Longest = 20 * 60 * RecordingClock.PerSecond;
 
     private long _started;
     private long? _finished;
 
     public bool IsRecording { get; private set; }
 
+    /// <summary>Set this according to the room there is.</summary>
+    public TimeSpan Longest { get; set; } = TimeSpan.FromMinutes(20);
+
     public RecordingStep Update(LevelTimerEvent timerEvent, GameState state, long now)
     {
         RecordingEnd? end = null;
+        long? finishedUntil = null;
 
         if (IsRecording)
         {
@@ -42,15 +48,17 @@ public sealed class LevelRecording
             else if (timerEvent == LevelTimerEvent.Finished)
             {
                 _finished = now;
+                finishedUntil = now + ResultShown;
             }
-            else if (timerEvent is LevelTimerEvent.Cancelled or LevelTimerEvent.Started || now - _started > Longest)
+            else if (timerEvent is LevelTimerEvent.Cancelled or LevelTimerEvent.Started
+                     || now - _started > Longest.TotalSeconds * RecordingClock.PerSecond)
             {
                 end = Stop(keep: false, now);
             }
         }
 
         if (timerEvent != LevelTimerEvent.Started)
-            return new(end, false);
+            return new(end, false, finishedUntil);
 
         IsRecording = true;
         _started = now;

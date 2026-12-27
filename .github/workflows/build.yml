@@ -26,7 +26,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory package | Out-Null
-          Copy-Item out/LCGoL.Launcher.exe, out/LCGoL.Overlay.dll, LICENSE package
+          Copy-Item out/LCGoL.Launcher.exe, out/LCGoL.Overlay.dll, out/LCGoL.Recorder.exe, LICENSE package
 
       - uses: actions/upload-artifact@v7
         with:

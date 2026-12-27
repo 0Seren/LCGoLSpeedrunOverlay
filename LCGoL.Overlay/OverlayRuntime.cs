@@ -32,6 +32,8 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly LevelRecording _recording = new();
     private readonly VideoRecorder _video = new();
     private Device9 _device;
+    private long _folderLimit;
+    private (string Text, bool Problem)? _recordingStatus;
     private string? _recordingTest = Environment.GetEnvironmentVariable("LCGOL_RECORD_TEST");
     private bool _testing;
 
@@ -64,7 +66,7 @@ internal sealed class OverlayRuntime : IDeviceListener
             new Optional(new LevelTimePanel(_timer, _runs), () => _settings.Current.ShowLevelTime),
             new Optional(new StatusPanel(), () => _settings.Current.ShowDebug),
             new LeaderboardPanel(_results, _runs),
-            new HotkeyHelp(() => _settings.Current),
+            new HotkeyHelp(() => _settings.Current, () => _recordingStatus),
             new SettingsIndicator(() => _settings.Current));
     }
 
@@ -117,7 +119,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         if (_results.IsUp && !wasUp)
             _published.Refresh(); // Admins may have added runs since the last level.
 
-        UpdateRecording(timerEvent);
+        UpdateRecording(timerEvent, finished);
         UpdateFullRun();
         _renderer.Draw(device, _tracker.State, _game);
     }
@@ -141,17 +143,62 @@ internal sealed class OverlayRuntime : IDeviceListener
         Log.Write($"Settings changed: {changed}");
     }
 
-    private void UpdateRecording(LevelTimerEvent timerEvent)
+    private void UpdateRecording(LevelTimerEvent timerEvent, RunResult? finished)
     {
         var step = _recording.Update(timerEvent, _tracker.State, RecordingClock.Now);
+        if (step.FinishedUntil is { } until && finished is not null)
+            _video.Finished(finished.Run, _timer.Players, until, _folderLimit);
+
         if (step.End is { } end)
             _video.End(end.Keep, end.HoldUntil);
 
-        if (step.Start)
+        if (step.Start && _settings.Current.RecordVideos)
+            StartRecording();
+
+        // What the menu says is worked out on the way into it, not on every frame.
+        if (_tracker.State == GameState.InMainMenu && _recordingStatus is null)
+            _recordingStatus = DescribeRecording();
+        else if (_tracker.State != GameState.InMainMenu)
+            _recordingStatus = null;
+    }
+
+    private void StartRecording()
+    {
+        try
         {
-            var videos = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
-            _video.Start(Path.Combine(videos, "LCGoL", "Test",
-                $"{_timer.Level.ShortName()}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.mp4"));
+            if (Recordings.Plan(_settings.Current) is not { } plan)
+            {
+                Log.Write("Not recording: under 10 GB free on the videos' drive.");
+                return;
+            }
+
+            _recording.Longest = plan.Longest;
+            _folderLimit = plan.FolderLimit;
+            _video.Start(new VideoLibrary(Recordings.Folder(_settings.Current)).NewWorkingPath(), plan.Height);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Log.Write($"Not recording: {e.Message}");
+        }
+    }
+
+    private (string Text, bool Problem) DescribeRecording()
+    {
+        if (!_settings.Current.RecordVideos)
+            return ("Recording: off", false);
+
+        if (!_video.Connect())
+            return ("Not recording: no recorder", true);
+
+        try
+        {
+            return Recordings.Plan(_settings.Current) is { } plan
+                ? ($"Recording levels: {plan.Height}p", false)
+                : ("Not recording: low disk space", true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return ("Not recording: bad video folder", true);
         }
     }
 
@@ -160,7 +207,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         // The smoke test has no game to start a level with.
         if (_recordingTest is { } path)
         {
-            _video.Start(path);
+            _video.Start(path, 1080);
             _recordingTest = null;
             _testing = true;
         }

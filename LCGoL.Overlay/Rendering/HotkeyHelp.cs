@@ -4,7 +4,8 @@ using LCGoL.Core.Settings;
 namespace LCGoL.Overlay.Rendering;
 
 /// <summary>In the main menu, lists the keys above the spinning rectangle, with what is on.</summary>
-internal sealed class HotkeyHelp(Func<OverlaySettings> settings) : IWidget
+internal sealed class HotkeyHelp(Func<OverlaySettings> settings, Func<(string Text, bool Problem)?> recording)
+    : IWidget
 {
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
@@ -23,6 +24,9 @@ internal sealed class HotkeyHelp(Func<OverlaySettings> settings) : IWidget
         canvas.Text($"F7  Splits: {OnOff(current.ShowSplits)}", left, top + lineHeight, Colors.White);
         canvas.Text(current.ShowDebug ? "F8  Debug: on (runs do not count)" : "F8  Debug: off", left, top + 2 * lineHeight,
             current.ShowDebug ? Colors.Red : Colors.White);
+
+        if (recording() is var (text, problem))
+            canvas.Text(text, left, top + 3 * lineHeight, problem ? Colors.Red : Colors.White);
     }
 
     private static string OnOff(bool on) => on ? "on" : "off";

@@ -14,6 +14,14 @@ public sealed class SettingsStoreTests : IDisposable
     public void Starts_with_the_debug_panel_hidden() => Assert.Equal(new OverlaySettings(), Open().Current);
 
     [Fact]
+    public void Gives_settings_missing_from_the_file_their_defaults()
+    {
+        File.WriteAllText(Path.Combine(_directory, "settings.json"), """{"ShowDebug":true}""");
+
+        Assert.Equal(new OverlaySettings { ShowDebug = true }, Open().Current);
+    }
+
+    [Fact]
     public async Task Remembers_changes()
     {
         var store = Open();

@@ -154,8 +154,16 @@ Agreed with the owner:
 - Longest recording by free space: 10 minutes under 50 GB, 20 up to 500 GB, 30 above.
 - The last picture of the Level Complete screen is held until it has been up 5 seconds.
 
-So far there is only a test version: every attempt, 1080p60, to `Videos\LCGoL\Test`, 20 minutes at most,
-nothing deleted. The release does not include `LCGoL.Recorder.exe`, and without it nothing records.
+The recorder writes to `<folder>\.recording`, and on a finished level the file is moved into the library
+(`VideoLibrary`). Only files named as it names them are ever deleted. How the level turned out is sent
+when it finishes, ahead of the end of the video, so that quitting from the Level Complete screen still
+keeps it. Settings: `RecordVideos`, `VideoResolution` ("Auto", "1080p", "720p"), `VideoFolder`.
+
+Frame times are when the game hands a frame over, which is uneven even with VSync. Using them as they
+are showed as stutter in the video: `FramePacer` limits the average rate only, and `VideoTimeline` gives
+each frame the next place. Frames are read back only when an event query says the card has them, as OBS
+does; waiting instead cost the game 14 ms a frame. OBS's faster route (a texture shared on the card) is
+not used, as on a D3D9 game it means patching Direct3D.
 
 How it works: the overlay copies each presented frame (two frames late, so it never waits for the graphics
 card) into shared memory (`FrameChannel`). The 64-bit recorder encodes it with Media Foundation and takes

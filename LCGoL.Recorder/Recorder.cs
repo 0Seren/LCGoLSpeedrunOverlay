@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using LCGoL.Core.Game;
 using LCGoL.Core.Recording;
 
 namespace LCGoL.Recorder;
@@ -13,13 +14,14 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
     private int _frames;
     private int _loudest;
     private VideoTimeline _timeline = new();
+    private Message? _result;
 
     public void Handle(in Message message, ReadOnlySpan<byte> payload)
     {
         switch (message.Kind)
         {
             case MessageKind.Start:
-                Stop(keep: false, 0);
+                Dispose();
                 Begin(new string(MemoryMarshal.Cast<byte, char>(payload)), message.Width, message.Height);
                 break;
 
@@ -31,6 +33,10 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
                     _frames++;
                 }
 
+                break;
+
+            case MessageKind.Result:
+                _result = message;
                 break;
 
             case MessageKind.End:
@@ -54,7 +60,8 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         });
     }
 
-    public void Dispose() => Stop(keep: false, 0);
+    /// <summary>A finished level is still kept if the game goes before saying the video is over.</summary>
+    public void Dispose() => Stop(_result is not null, _result?.HoldUntil ?? 0);
 
     private void Begin(string path, int width, int height)
     {
@@ -63,7 +70,9 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         _frames = 0;
         _loudest = 0;
         _timeline = new();
+        _result = null;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        RemoveLeftovers(Path.GetDirectoryName(path)!);
         try
         {
             _audio = new GameAudio(gameProcessId);
@@ -75,6 +84,30 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
 
         _video = new Mp4Writer(path, width, height);
         log($"Recording {width}x{height} to {path}");
+    }
+
+    private void File(in Message result)
+    {
+        var attempt = new RecordedAttempt((GameLevel)result.Level, result.Players,
+            TimeSpan.FromMilliseconds(result.ResultMilliseconds), DateTimeOffset.Now, result.Valid != 0);
+
+        // The working file is in a folder of the library.
+        var library = new VideoLibrary(Path.GetDirectoryName(Path.GetDirectoryName(_path))!);
+        library.Keep(_path, attempt, result.FolderLimit);
+        log($"Filed under {attempt.Level}: {attempt.Time:m\\:ss\\.fff}. Videos now take {library.TotalSize() / 1_000_000} MB.");
+    }
+
+    // What a crash left in the working folder, once it is old enough that nobody is looking for it.
+    private static void RemoveLeftovers(string folder)
+    {
+        if (Path.GetFileName(folder) != ".recording")
+            return;
+
+        foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.mp4"))
+        {
+            if (file.LastWriteTimeUtc < DateTime.UtcNow.AddDays(-1))
+                file.Delete();
+        }
     }
 
     private void Stop(bool keep, long holdUntil)
@@ -107,9 +140,15 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
 
             if (!keep)
             {
-                File.Delete(_path);
+                System.IO.File.Delete(_path);
                 log($"Discarded {Path.GetFileName(_path)}");
             }
+            else if (_result is { } result)
+            {
+                File(result);
+            }
+
+            _result = null;
         }
     }
 }

@@ -14,6 +14,9 @@ public enum MessageKind
 
     /// <summary>The recording is over, to be kept or thrown away.</summary>
     End,
+
+    /// <summary>The level was finished: how to file the video. Sent before its end.</summary>
+    Result,
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -31,6 +34,13 @@ public struct Message
     public long HoldUntil;
 
     public int Keep;
+
+    // For MessageKind.Result.
+    public int Level;
+    public int Players;
+    public int Valid;
+    public long ResultMilliseconds;
+    public long FolderLimit;
 }
 
 /// <summary>
@@ -42,7 +52,7 @@ public sealed unsafe class FrameChannel : IDisposable
 {
     public const int LargestPayload = 1920 * 1080 * 4;
     private const int HeaderSize = 64;
-    private const int SlotHeaderSize = 64;
+    private const int SlotHeaderSize = 128;
     private const int Magic = 0x4C434731; // "LCG1"
 
     private readonly MemoryMappedFile _file;

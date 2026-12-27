@@ -16,7 +16,8 @@ public class RecordingTests
     public void KeepsAFinishedAttemptAndHoldsTheResult()
     {
         Assert.True(Update(LevelTimerEvent.Started, 1).Start);
-        Assert.Null(Update(LevelTimerEvent.Finished, 100, GameState.InEndScreen).End);
+        var finished = Update(LevelTimerEvent.Finished, 100, GameState.InEndScreen);
+        Assert.Equal((null, 105 * Second), (finished.End, finished.FinishedUntil));
         Assert.Null(Update(LevelTimerEvent.None, 101, GameState.InEndScreen).End);
 
         var end = Update(LevelTimerEvent.None, 102, GameState.InLoadScreen).End;

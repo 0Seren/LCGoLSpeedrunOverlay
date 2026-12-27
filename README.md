@@ -19,11 +19,30 @@ The main menu lists these keys and what is on.
 The spinning rectangle is green when the settings are legal for a run (VSync on at 60 Hz, debug panel
 hidden) and red when they are not.
 
+## Videos
+
+Each level you finish is recorded with the game's sound, in full runs too. Restarts and quits are thrown
+away. The last 3 videos of each level are in `Videos\LCGoL\ILs\<level>\Recent` and the fastest 3 valid
+ones in `PBs` (one video in both takes its space once). Rename a video to keep it for good.
+
+The videos are limited to 30 GB or a quarter of your free space, whichever is less. Nothing is recorded
+with under 10 GB free. The longest video is 10 minutes with under 50 GB free, 20 up to 500 GB, and 30
+above that. The main menu says whether levels are being recorded.
+
+These go in `%LOCALAPPDATA%\LCGoLOverlay\settings.json`, read when the overlay starts:
+
+| Setting | Values |
+|---|---|
+| `RecordVideos` | `true` or `false` |
+| `VideoResolution` | `"Auto"` (720p with under 50 GB free), `"1080p"`, `"720p"` |
+| `VideoFolder` | A folder such as `"D:\\LCGoL"`; `null` for Videos |
+
 Times are saved in `%LOCALAPPDATA%\LCGoLOverlay`: levels in `runs.jsonl` and full runs in
 `fullruns.jsonl`, one JSON object per line, under the SteamID of whoever is signed in. Put a
-`newbest.wav` there to replace the new best sound. The log is `%TEMP%\LCGoLOverlay\overlay.log`.
+`newbest.wav` there to replace the new best sound. The log is `%TEMP%\LCGoLOverlay\overlay.log`, with the video
+recorder's in `recorder.log` beside it.
 
-To remove the overlay, delete the folder you extracted and the two folders above. Old copies of the
+To remove the overlay, delete the folder you extracted and the two folders above (videos are separate). Old copies of the
 DLL in `%TEMP%\LCGoLOverlay` are cleared out by the launcher.
 
 ## Building
@@ -37,11 +56,12 @@ Needs the .NET 11 SDK and the "Desktop development with C++" workload in Visual 
 
 | Project | Contents | Rule |
 |---|---|---|
-| `LCGoL.Core` | Memory addresses, game state, timing, run history and leaderboard rules | No Windows or Direct3D calls, so it can be unit tested |
+| `LCGoL.Core` | Memory addresses, game state, timing, run history and leaderboard rules | No game or Direct3D calls, so it can be unit tested |
 | `LCGoL.Core.Tests` | Tests for the above | |
 | `LCGoL.Overlay` | The DLL injected into the game | `Hooking` finds the calls, `Direct3D` wraps the API, `Rendering` draws |
 | `LCGoL.Overlay.SmokeTest` | Runs the DLL against a real Direct3D 9 device | |
 | `LCGoL.Launcher` | Injects and stops the DLL | No game logic |
+| `LCGoL.Recorder` | Encodes the videos in its own 64-bit process | The game only hands it frames |
 
 On each `EndScene`: `GameReader` takes a `GameSnapshot`, `GameStateTracker` updates the state, and
 `OverlayRenderer` asks each `IWidget` to draw.

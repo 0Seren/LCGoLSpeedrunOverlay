@@ -34,6 +34,52 @@ internal sealed class VideoRecorder : IDisposable
         return _sender is not null;
     }
 
+    /// <summary>
+    /// Creates what the next recording needs, here and in the recorder. Call while the game is loading, so that
+    /// none of it happens as the level starts.
+    /// </summary>
+    public void Prepare(string path, int maxHeight, Device9 device)
+    {
+        if (_path is not null || !Connect() || !device.TryGetBackBuffer(out nint backBuffer))
+            return;
+
+        try
+        {
+            if (!TrySize(backBuffer, maxHeight, out int width, out int height))
+                return;
+
+            CreateCopier(device, width, height);
+            _sender!.Send(new Message { Kind = MessageKind.Prepare, Width = width, Height = height }, path);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Could not get ready to record: {e.Message}");
+        }
+        finally
+        {
+            Com.Release(backBuffer);
+        }
+    }
+
+    private static bool TrySize(nint backBuffer, int maxHeight, out int width, out int height)
+    {
+        if (!Surface9.TryGetSize(backBuffer, out width, out height))
+            return false;
+
+        double scale = Math.Min(1, Math.Min(maxHeight * 16.0 / 9 / width, (double)maxHeight / height));
+        width = (int)(width * scale) & ~1;
+        height = (int)(height * scale) & ~1;
+        return true;
+    }
+
+    private void CreateCopier(Device9 device, int width, int height)
+    {
+        if (_copier is not null && (_copier.Width != width || _copier.Height != height))
+            Release();
+
+        _copier ??= new FrameCopier(device, width, height);
+    }
+
     public void Start(string path, int maxHeight)
     {
         if (!Connect())
@@ -146,6 +192,7 @@ internal sealed class VideoRecorder : IDisposable
     public void Dispose()
     {
         End(keep: false, 0);
+        Release();
         _sender?.Dispose();
         _sender = null;
     }
@@ -172,18 +219,15 @@ internal sealed class VideoRecorder : IDisposable
         {
             if (!_announced)
             {
-                if (!Surface9.TryGetSize(backBuffer, out int width, out int height))
+                if (!TrySize(backBuffer, _maxHeight, out _width, out _height))
                     return;
 
-                double scale = Math.Min(1, Math.Min(_maxHeight * 16.0 / 9 / width, (double)_maxHeight / height));
-                _width = (int)(width * scale) & ~1;
-                _height = (int)(height * scale) & ~1;
                 _sender!.Send(new Message { Kind = MessageKind.Start, Width = _width, Height = _height }, _path!);
                 _announced = true;
             }
 
-            _copier ??= new FrameCopier(device, _width, _height);
-            if (!_copier.TryBegin(backBuffer, now))
+            CreateCopier(device, _width, _height);
+            if (!_copier!.TryBegin(backBuffer, now))
                 _skipped++;
         }
         finally

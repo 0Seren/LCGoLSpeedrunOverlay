@@ -41,8 +41,14 @@ void WarmUp()
     var path = Path.Combine(Path.GetDirectoryName(logPath)!, $"warmup-{Environment.ProcessId}.mp4");
     try
     {
-        using (new Mp4Writer(path, 1920, 1080))
+        // Real pictures: the graphics card's encoder is not started until it is given some.
+        using (var writer = new Mp4Writer(path, 1920, 1080))
         {
+            var black = new byte[1920 * 1080 * 4];
+            for (int i = 0; i < 30; i++)
+                writer.WriteFrame(black, i * RecordingClock.PerSecond / 60);
+
+            writer.Finish();
         }
 
         File.Delete(path);

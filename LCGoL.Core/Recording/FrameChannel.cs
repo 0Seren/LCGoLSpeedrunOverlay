@@ -17,6 +17,11 @@ public enum MessageKind
 
     /// <summary>The level was finished: how to file the video. Sent before its end.</summary>
     Result,
+
+    /// <summary>
+    /// A recording is likely soon: create what it needs now. The fields and payload are those of <see cref="Start"/>.
+    /// </summary>
+    Prepare,
 }
 
 [StructLayout(LayoutKind.Sequential)]

@@ -16,12 +16,15 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
     private VideoTimeline _timeline = new();
     private Message? _result;
 
+    // Made ahead of time, so that nothing is created just as a level starts.
+    private (Mp4Writer Video, GameAudio? Audio, string Path, int Width, int Height)? _ready;
+
     public void Handle(in Message message, ReadOnlySpan<byte> payload)
     {
         switch (message.Kind)
         {
             case MessageKind.Start:
-                Dispose();
+                StopCurrent();
                 Begin(new string(MemoryMarshal.Cast<byte, char>(payload)), message.Width, message.Height);
                 break;
 
@@ -33,6 +36,10 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
                     _frames++;
                 }
 
+                break;
+
+            case MessageKind.Prepare when _video is null:
+                Prepare(new string(MemoryMarshal.Cast<byte, char>(payload)), message.Width, message.Height);
                 break;
 
             case MessageKind.Result:
@@ -47,6 +54,9 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
 
     public void ReadAudio()
     {
+        // Sound captured while waiting belongs to no video.
+        _ready?.Audio?.Read((_, _) => { });
+
         // Until the first picture says when the video begins, leave the sound where it is.
         if (_start is null)
             return;
@@ -60,30 +70,75 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         });
     }
 
-    /// <summary>A finished level is still kept if the game goes before saying the video is over.</summary>
-    public void Dispose() => Stop(_result is not null, _result?.HoldUntil ?? 0);
-
-    private void Begin(string path, int width, int height)
+    public void Dispose()
     {
-        _path = path;
-        _start = null;
-        _frames = 0;
-        _loudest = 0;
-        _timeline = new();
-        _result = null;
+        StopCurrent();
+        DropPrepared();
+    }
+
+    /// <summary>A finished level is still kept if the game goes before saying the video is over.</summary>
+    private void StopCurrent() => Stop(_result is not null, _result?.HoldUntil ?? 0);
+
+    private void Prepare(string path, int width, int height)
+    {
+        if (Fits(path, width, height))
+            return;
+
+        DropPrepared();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         RemoveLeftovers(Path.GetDirectoryName(path)!);
+
+        GameAudio? audio = null;
         try
         {
-            _audio = new GameAudio(gameProcessId);
+            audio = new GameAudio(gameProcessId);
         }
         catch (Exception e)
         {
             log($"No sound in this video: {e.Message}");
         }
 
-        _video = new Mp4Writer(path, width, height);
-        log($"Recording {width}x{height} to {path}");
+        try
+        {
+            _ready = (new Mp4Writer(path, width, height), audio, path, width, height);
+        }
+        catch
+        {
+            audio?.Dispose();
+            throw;
+        }
+
+        log("Ready for the next video.");
+    }
+
+    private bool Fits(string path, int width, int height) => _ready is { } ready
+        && ready.Width == width && ready.Height == height
+        && Path.GetDirectoryName(ready.Path) == Path.GetDirectoryName(path);
+
+    private void DropPrepared()
+    {
+        if (_ready is not { } ready)
+            return;
+
+        _ready = null;
+        ready.Audio?.Dispose();
+        ready.Video.Dispose();
+        System.IO.File.Delete(ready.Path);
+    }
+
+    private void Begin(string path, int width, int height)
+    {
+        _start = null;
+        _frames = 0;
+        _loudest = 0;
+        _timeline = new();
+        _result = null;
+        if (!Fits(path, width, height))
+            Prepare(path, width, height);
+
+        (_video, _audio, _path, _, _) = _ready!.Value;
+        _ready = null;
+        log($"Recording {width}x{height} to {_path}");
     }
 
     private void File(in Message result)

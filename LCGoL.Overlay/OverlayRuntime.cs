@@ -34,6 +34,7 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly VideoRecorder _video = new();
     private Device9 _device;
     private long _folderLimit;
+    private bool _prepared;
     private (string Text, bool Problem)? _recordingStatus;
     private string? _recordingTest = Environment.GetEnvironmentVariable("LCGOL_RECORD_TEST");
     private bool _testing;
@@ -164,11 +165,34 @@ internal sealed class OverlayRuntime : IDeviceListener
         if (step.Start && _settings.Current.RecordVideos)
             StartRecording();
 
+        if (_tracker.State != GameState.InLoadScreen)
+        {
+            _prepared = false;
+        }
+        else if (!_prepared && !_recording.IsRecording && _settings.Current.RecordVideos)
+        {
+            _prepared = true;
+            PrepareRecording();
+        }
+
         // What the menu says is worked out on the way into it, not on every frame.
         if (_tracker.State == GameState.InMainMenu && _recordingStatus is null)
             _recordingStatus = DescribeRecording();
         else if (_tracker.State != GameState.InMainMenu)
             _recordingStatus = null;
+    }
+
+    private void PrepareRecording()
+    {
+        try
+        {
+            if (Recordings.Plan(_settings.Current) is { } plan)
+                _video.Prepare(new VideoLibrary(Recordings.Folder(_settings.Current)).NewWorkingPath(), plan.Height, _device);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Log.Write($"Not recording: {e.Message}");
+        }
     }
 
     private void StartRecording()

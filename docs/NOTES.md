@@ -169,4 +169,8 @@ How it works: the overlay copies each presented frame (two frames late, so it ne
 card) into shared memory (`FrameChannel`). The 64-bit recorder encodes it with Media Foundation and takes
 the game's audio alone by process loopback. Its log is `%TEMP%\LCGoLOverlay\recorder.log`.
 
+Everything a recording needs (encoder, sound capture, the game's copy buffers) is created on the loading
+screen (`MessageKind.Prepare`), and the recorder encodes real frames as it starts, so that a level does
+not begin with first-time work. A restart with no loading screen still creates them at the start.
+
 Present is hooked from the game's own device and swap chain, not `EndScene`, which runs twice a frame.

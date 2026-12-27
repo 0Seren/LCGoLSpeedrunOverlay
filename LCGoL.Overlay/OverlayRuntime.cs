@@ -35,6 +35,7 @@ internal sealed class OverlayRuntime : IDeviceListener
     private Device9 _device;
     private long _folderLimit;
     private bool _prepared;
+    private long _lastPresent;
     private (string Text, bool Problem)? _recordingStatus;
     private string? _recordingTest = Environment.GetEnvironmentVariable("LCGOL_RECORD_TEST");
     private bool _testing;
@@ -235,6 +236,20 @@ internal sealed class OverlayRuntime : IDeviceListener
         }
     }
 
+    // Logged whether or not anything is being recorded, so that the two can be compared.
+    private void NotePause()
+    {
+        long now = Stopwatch.GetTimestamp();
+        if (_timer.Status == LevelTimerStatus.Running && _lastPresent != 0
+            && Stopwatch.GetElapsedTime(_lastPresent, now).TotalMilliseconds is > 250 and var pause)
+        {
+            var recording = _recording.IsRecording && _settings.Current.RecordVideos ? "on" : "off";
+            Log.Write($"No frame was shown for {pause:0} ms, {_timer.Time.TotalSeconds:0.0} s into the level. Recording is {recording}.");
+        }
+
+        _lastPresent = now;
+    }
+
     public void OnPresent()
     {
         // The smoke test has no game to start a level with.
@@ -245,6 +260,7 @@ internal sealed class OverlayRuntime : IDeviceListener
             _testing = true;
         }
 
+        NotePause();
         _video.Capture(_device);
     }
 

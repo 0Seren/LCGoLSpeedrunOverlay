@@ -19,7 +19,6 @@ internal sealed class VideoRecorder : IDisposable
     private bool _announced;
     private int _width, _height, _maxHeight;
     private FramePacer _pacer = new();
-    private long _lastPresent;
 
     // Time taken on the game's render thread.
     private int _frames, _skipped;
@@ -93,7 +92,6 @@ internal sealed class VideoRecorder : IDisposable
         _path = path;
         _announced = false;
         _pacer = new();
-        _lastPresent = 0;
         _frames = _skipped = 0;
         _total = _worst = 0;
         Log.Write($"Recording to {path}");
@@ -154,10 +152,6 @@ internal sealed class VideoRecorder : IDisposable
             Collect();
 
             long now = RecordingClock.Now;
-            if (_lastPresent != 0 && now - _lastPresent > RecordingClock.PerSecond / 4)
-                Log.Write($"No frame was shown for {(now - _lastPresent) / 10_000} ms.");
-
-            _lastPresent = now;
             if (_pacer.Take(now))
                 Begin(device, now);
 

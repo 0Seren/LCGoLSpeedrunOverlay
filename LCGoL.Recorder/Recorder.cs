@@ -70,10 +70,28 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         });
     }
 
-    public void Dispose()
+    public void Dispose() => Recover();
+
+    /// <summary>
+    /// Ends whatever is under way, after an error too, leaving things ready for the next video. A finished
+    /// level is kept if its video can still be completed. Does not throw.
+    /// </summary>
+    public void Recover()
     {
-        StopCurrent();
-        DropPrepared();
+        Try(StopCurrent);
+        Try(DropPrepared);
+
+        void Try(Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                log($"While stopping: {e.Message}");
+            }
+        }
     }
 
     /// <summary>A finished level is still kept if the game goes before saying the video is over.</summary>
@@ -105,6 +123,7 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         catch
         {
             audio?.Dispose();
+            System.IO.File.Delete(path);
             throw;
         }
 
@@ -170,6 +189,7 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         if (_video is null)
             return;
 
+        bool saved = false;
         try
         {
             ReadAudio();
@@ -177,13 +197,10 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
             {
                 _video.Hold(holdUntil - start);
                 _video.Finish();
+                saved = true;
                 log($"Saved {_path}: {_frames} frames, {TimeSpan.FromTicks(_video.VideoEnd):m\\:ss\\.fff}, " +
                     $"{new FileInfo(_path).Length / 1_000_000} MB, loudest sound {_loudest * 100 / short.MaxValue}%, " +
                     $"{_timeline.Missing} pictures repeated to fill gaps (longest {_timeline.LongestGap} frames)");
-            }
-            else
-            {
-                keep = false;
             }
         }
         finally
@@ -193,17 +210,19 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
             _video.Dispose();
             _video = null;
 
-            if (!keep)
+            // One that could not be completed does not play, and must not take the place of one that does.
+            if (!saved)
             {
+                _result = null;
                 System.IO.File.Delete(_path);
                 log($"Discarded {Path.GetFileName(_path)}");
             }
-            else if (_result is { } result)
-            {
-                File(result);
-            }
+        }
 
+        if (_result is { } result)
+        {
             _result = null;
+            File(result);
         }
     }
 }

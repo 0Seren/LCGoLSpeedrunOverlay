@@ -46,13 +46,13 @@ public sealed partial class VideoLibrary(string root)
         foreach (var old in videos.Where(v => v.Folder == level && v.InBest)
                      .OrderBy(v => v.Time).ThenBy(v => v.Date, StringComparer.Ordinal).Skip(KeptOfEach))
         {
-            File.Delete(Path.Combine(level, Best, old.Name));
+            TryDelete(Path.Combine(level, Best, old.Name));
         }
 
         foreach (var old in videos.Where(v => v.Folder == level && v.InRecent)
                      .OrderByDescending(v => v.Date, StringComparer.Ordinal).Skip(KeptOfEach))
         {
-            File.Delete(Path.Combine(level, Recent, old.Name));
+            TryDelete(Path.Combine(level, Recent, old.Name));
         }
 
         Trim(limit, level, name);
@@ -87,11 +87,28 @@ public sealed partial class VideoLibrary(string root)
                      .ThenByDescending(v => rank.GetValueOrDefault(v))
                      .ThenBy(v => v.Date, StringComparer.Ordinal))
         {
-            File.Delete(Path.Combine(video.Folder, Recent, video.Name));
-            File.Delete(Path.Combine(video.Folder, Best, video.Name));
-            total -= video.Size;
+            // The space comes back only once both names are gone.
+            bool gone = (!video.InRecent || TryDelete(Path.Combine(video.Folder, Recent, video.Name)))
+                        & (!video.InBest || TryDelete(Path.Combine(video.Folder, Best, video.Name)));
+            if (gone)
+                total -= video.Size;
+
             if (total <= limit)
                 return;
+        }
+    }
+
+    /// <summary>False if the video is in use, being watched say. It is tried again after the next recording.</summary>
+    private static bool TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 

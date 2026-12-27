@@ -13,13 +13,16 @@ namespace LCGoL.Overlay.Platform;
 /// </summary>
 internal sealed unsafe class FrameSender : IDisposable
 {
-    private readonly record struct Item(Message Message, string Text, LockedFrame Frame);
+    private readonly record struct Item(Message Message, string Text, LockedFrame Frame, int Batch = 0);
 
     private readonly FrameChannel _channel;
     private readonly BlockingCollection<Item> _items = new();
     private readonly ConcurrentQueue<int> _done = new();
     private readonly Thread _thread;
-    private int _framesWaiting;
+
+    // Held while a frame's memory is read, and to call off the frames still waiting.
+    private readonly Lock _frames = new();
+    private int _batch;
 
     public FrameSender(FrameChannel channel)
     {
@@ -28,9 +31,12 @@ internal sealed unsafe class FrameSender : IDisposable
         _thread.Start();
     }
 
-    /// <summary>Since the last <see cref="TakeStatistics"/>.</summary>
+    // Since the last TakeStatistics.
     private int _sent, _dropped;
     private double _copying;
+
+    /// <summary>False once the recorder's process has ended.</summary>
+    public bool IsConnected => _channel.ReaderIsRunning;
 
     /// <summary>A start or end message, which is never dropped.</summary>
     public void Send(in Message message, string text = "") => _items.Add(new(message, text, default));
@@ -38,20 +44,33 @@ internal sealed unsafe class FrameSender : IDisposable
     /// <summary>The frame's buffer comes back through <see cref="TryTakeDone"/>.</summary>
     public void SendFrame(int width, int height, LockedFrame frame)
     {
-        Interlocked.Increment(ref _framesWaiting);
-        _items.Add(new(new Message { Kind = MessageKind.Frame, Width = width, Height = height, Time = frame.Time }, "", frame));
+        var message = new Message { Kind = MessageKind.Frame, Width = width, Height = height, Time = frame.Time };
+        _items.Add(new(message, "", frame, _batch));
     }
 
     public bool TryTakeDone(out int buffer) => _done.TryDequeue(out buffer);
 
-    /// <summary>Waits until no frame's memory is being read, which must be so before it is released.</summary>
-    public void FinishFrames() => SpinWait.SpinUntil(() => Volatile.Read(ref _framesWaiting) == 0, 500);
+    /// <summary>
+    /// Calls off every frame not yet copied. Once this returns, no frame's memory will be touched, so it can be
+    /// released. It waits for one copy at most, however far behind the recorder is.
+    /// </summary>
+    public void CancelFrames()
+    {
+        lock (_frames)
+        {
+            _batch++;
+            _done.Clear(); // Their buffers are about to go.
+        }
+    }
 
     public (int Sent, int Dropped, double CopyMilliseconds) TakeStatistics()
     {
-        var result = (_sent, _dropped, _sent > 0 ? _copying / _sent : 0);
-        (_sent, _dropped, _copying) = (0, 0, 0);
-        return result;
+        lock (_frames)
+        {
+            var result = (_sent, _dropped, _sent > 0 ? _copying / _sent : 0);
+            (_sent, _dropped, _copying) = (0, 0, 0);
+            return result;
+        }
     }
 
     public void Dispose()
@@ -68,7 +87,7 @@ internal sealed unsafe class FrameSender : IDisposable
             try
             {
                 if (item.Message.Kind == MessageKind.Frame)
-                    CopyFrame(item);
+                    SendFrame(item);
                 else
                     SendControl(item);
             }
@@ -76,14 +95,18 @@ internal sealed unsafe class FrameSender : IDisposable
             {
                 Log.Write($"Recording: {e.Message}");
             }
-            finally
-            {
-                if (item.Message.Kind == MessageKind.Frame)
-                {
-                    _done.Enqueue(item.Frame.Buffer);
-                    Interlocked.Decrement(ref _framesWaiting);
-                }
-            }
+        }
+    }
+
+    private void SendFrame(in Item item)
+    {
+        lock (_frames)
+        {
+            if (item.Batch != _batch)
+                return; // Called off, and its memory may be gone.
+
+            CopyFrame(item);
+            _done.Enqueue(item.Frame.Buffer);
         }
     }
 
@@ -110,11 +133,10 @@ internal sealed unsafe class FrameSender : IDisposable
     private void SendControl(in Item item)
     {
         byte* payload;
-        var waited = Stopwatch.StartNew();
-        while (!_channel.TryReserve(out payload))
+        for (int waits = 1; !_channel.TryReserve(out payload); waits++)
         {
             // The recorder may be finishing a file. One that has gone never makes room.
-            if (waited.Elapsed > TimeSpan.FromSeconds(10))
+            if (waits % 50 == 0 && !IsConnected)
                 return;
 
             Thread.Sleep(2);

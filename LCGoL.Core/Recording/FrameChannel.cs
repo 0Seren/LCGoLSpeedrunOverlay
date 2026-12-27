@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -71,7 +72,16 @@ public sealed unsafe class FrameChannel : IDisposable
         _file = file;
         _slots = slots;
         _payloadSize = payloadSize;
-        _view = file.CreateViewAccessor(0, Size(slots, payloadSize));
+        try
+        {
+            _view = file.CreateViewAccessor(0, Size(slots, payloadSize));
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+
         byte* start = null;
         _view.SafeMemoryMappedViewHandle.AcquirePointer(ref start);
         _start = start;
@@ -79,6 +89,24 @@ public sealed unsafe class FrameChannel : IDisposable
 
     private ref long Written => ref *(long*)(_start + 8);
     private ref long Read => ref *(long*)(_start + 16);
+    private ref int ReaderProcess => ref *(int*)(_start + 24);
+
+    /// <summary>False once the reader's process has ended, however it ended. Too slow to ask on every frame.</summary>
+    public bool ReaderIsRunning
+    {
+        get
+        {
+            try
+            {
+                using var reader = Process.GetProcessById(ReaderProcess);
+                return !reader.HasExited;
+            }
+            catch (ArgumentException)
+            {
+                return false;
+            }
+        }
+    }
 
     public static string NameFor(int gameProcessId) => $"LCGoLRecorder-{gameProcessId}";
 
@@ -88,16 +116,23 @@ public sealed unsafe class FrameChannel : IDisposable
         var file = MemoryMappedFile.CreateOrOpen(name, Size(slots, payloadSize));
         var channel = new FrameChannel(file, slots, payloadSize);
         *(int*)channel._start = Magic;
+        channel.ReaderProcess = Environment.ProcessId;
         Volatile.Write(ref channel.Read, Volatile.Read(ref channel.Written));
         return channel;
     }
 
-    /// <summary>For the writer. Null if no reader has made the channel.</summary>
+    /// <summary>For the writer. Null if no reader has made the channel, or it has gone since.</summary>
+    /// <exception cref="IOException">There is no room to map it, which a 32-bit process can run out of.</exception>
     public static FrameChannel? TryOpen(string name, int slots = 4, int payloadSize = LargestPayload)
     {
         try
         {
-            return new FrameChannel(MemoryMappedFile.OpenExisting(name), slots, payloadSize);
+            var channel = new FrameChannel(MemoryMappedFile.OpenExisting(name), slots, payloadSize);
+            if (channel.ReaderIsRunning)
+                return channel;
+
+            channel.Dispose();
+            return null;
         }
         catch (FileNotFoundException)
         {

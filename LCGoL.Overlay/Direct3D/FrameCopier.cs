@@ -47,15 +47,24 @@ internal sealed unsafe class FrameCopier : IDisposable
         var createPlain = (delegate* unmanaged[Stdcall]<nint, int, int, uint, uint, nint*, nint, int>)Method(Slot.CreateOffscreenPlainSurface);
         var createQuery = (delegate* unmanaged[Stdcall]<nint, int, nint*, int>)Method(Slot.CreateQuery);
 
-        for (int i = 0; i < Buffers; i++)
+        try
         {
-            nint scaled = 0, readable = 0, finished = 0;
-            Check(createTarget(_device.Pointer, width, height, Format, 0, 0, 0, &scaled, 0), "CreateRenderTarget");
-            _entries[i].Scaled = scaled;
-            Check(createPlain(_device.Pointer, width, height, Format, 2 /* system memory */, &readable, 0), "CreateOffscreenPlainSurface");
-            _entries[i].Readable = readable;
-            Check(createQuery(_device.Pointer, EventQuery, &finished), "CreateQuery");
-            _entries[i].Finished = finished;
+            for (int i = 0; i < Buffers; i++)
+            {
+                nint scaled = 0, readable = 0, finished = 0;
+                Check(createTarget(_device.Pointer, width, height, Format, 0, 0, 0, &scaled, 0), "CreateRenderTarget");
+                _entries[i].Scaled = scaled;
+                Check(createPlain(_device.Pointer, width, height, Format, 2 /* system memory */, &readable, 0), "CreateOffscreenPlainSurface");
+                _entries[i].Readable = readable;
+                Check(createQuery(_device.Pointer, EventQuery, &finished), "CreateQuery");
+                _entries[i].Finished = finished;
+            }
+        }
+        catch
+        {
+            // Any render target left behind would make the game's next Reset fail.
+            Dispose();
+            throw;
         }
     }
 
@@ -127,6 +136,12 @@ internal sealed unsafe class FrameCopier : IDisposable
     private static void Check(int result, string what)
     {
         if (result < 0)
-            throw new InvalidOperationException($"{what} failed: 0x{result:X8}");
+            throw new Direct3DException(what, result);
     }
+}
+
+internal sealed class Direct3DException(string what, int result) : Exception($"{what} failed: 0x{result:X8}")
+{
+    /// <summary>The game has lost the screen, as when it is tabbed out of. It resets the device on its return.</summary>
+    public bool IsDeviceLost => (uint)result is 0x88760868 or 0x88760869; // D3DERR_DEVICELOST, D3DERR_DEVICENOTRESET
 }

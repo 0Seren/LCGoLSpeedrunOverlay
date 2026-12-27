@@ -12,7 +12,17 @@ if (args.Length != 1 || !int.TryParse(args[0], out int gameId))
 
 var logPath = Path.Combine(Path.GetTempPath(), "LCGoLOverlay", "recorder.log");
 Directory.CreateDirectory(Path.GetDirectoryName(logPath)!);
-void Log(string message) => File.AppendAllText(logPath, $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
+void Log(string message)
+{
+    try
+    {
+        File.AppendAllText(logPath, $"{DateTime.Now:HH:mm:ss.fff} {message}{Environment.NewLine}");
+    }
+    catch (IOException)
+    {
+        // Logging must never end a recording.
+    }
+}
 
 try
 {
@@ -63,21 +73,21 @@ void Run(Inbox inbox, Recorder recorder, Process game, Task stop)
 {
     while (!stop.IsCompleted && !game.HasExited)
     {
-        if (inbox.TryTake(out var item, TimeSpan.FromMilliseconds(5)))
+        // One video failing must not cost the ones after it.
+        try
         {
-            try
+            if (inbox.TryTake(out var item, TimeSpan.FromMilliseconds(5)))
             {
                 recorder.Handle(item.Message, item.Payload.AsSpan(0, item.Message.PayloadLength));
-            }
-            catch (Exception e)
-            {
-                Log($"Recording failed: {e.Message}");
-                recorder.Dispose();
+                inbox.Recycle(item);
             }
 
-            inbox.Recycle(item);
+            recorder.ReadAudio();
         }
-
-        recorder.ReadAudio();
+        catch (Exception e)
+        {
+            Log($"Recording failed: {e.Message}");
+            recorder.Recover();
+        }
     }
 }

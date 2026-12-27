@@ -20,15 +20,33 @@ internal sealed class VideoRecorder : IDisposable
     private int _width, _height, _maxHeight;
     private FramePacer _pacer = new();
 
+    // Set once the level is finished: from then on its video is kept, whatever happens.
+    private long? _finishedUntil;
+
     // Time taken on the game's render thread.
     private int _frames, _skipped;
     private double _total, _worst;
 
-    /// <summary>True if there is a recorder to send to.</summary>
+    /// <summary>True if there is a recorder to send to. Do not call while recording.</summary>
     public bool Connect()
     {
-        if (_sender is null && FrameChannel.TryOpen(FrameChannel.NameFor(Environment.ProcessId)) is { } channel)
-            _sender = new FrameSender(channel);
+        if (_sender is { IsConnected: false })
+        {
+            Log.Write("The recorder is no longer running.");
+            Release();
+            _sender.Dispose();
+            _sender = null;
+        }
+
+        try
+        {
+            if (_sender is null && FrameChannel.TryOpen(FrameChannel.NameFor(Environment.ProcessId)) is { } channel)
+                _sender = new FrameSender(channel);
+        }
+        catch (Exception e)
+        {
+            Log.Write($"Could not reach the recorder: {e.Message}");
+        }
 
         return _sender is not null;
     }
@@ -91,6 +109,7 @@ internal sealed class VideoRecorder : IDisposable
         _sender!.TakeStatistics();
         _path = path;
         _announced = false;
+        _finishedUntil = null;
         _pacer = new();
         _frames = _skipped = 0;
         _total = _worst = 0;
@@ -103,6 +122,7 @@ internal sealed class VideoRecorder : IDisposable
         if (_path is null || !_announced)
             return;
 
+        _finishedUntil = holdUntil;
         _sender!.Send(new Message
         {
             Kind = MessageKind.Result,
@@ -160,12 +180,18 @@ internal sealed class VideoRecorder : IDisposable
             _total += milliseconds;
             _worst = Math.Max(_worst, milliseconds);
         }
+        catch (Direct3DException e) when (e.IsDeviceLost)
+        {
+            _skipped++; // The last picture is held until the game is back.
+        }
         catch (Exception e)
         {
             Log.Write($"Recording stopped: {e.Message}");
-            End(keep: false, 0);
+            EndEarly();
         }
     }
+
+    private void EndEarly() => End(_finishedUntil is not null, _finishedUntil ?? 0);
 
     /// <summary>Releases video memory, which a device reset requires. It is recreated when next needed.</summary>
     public void Release()
@@ -173,19 +199,14 @@ internal sealed class VideoRecorder : IDisposable
         if (_copier is null)
             return;
 
-        _sender?.FinishFrames();
-        while (_sender?.TryTakeDone(out _) == true)
-        {
-            // Disposing the copier unlocks them.
-        }
-
+        _sender?.CancelFrames();
         _copier.Dispose();
         _copier = null;
     }
 
     public void Dispose()
     {
-        End(keep: false, 0);
+        EndEarly();
         Release();
         _sender?.Dispose();
         _sender = null;

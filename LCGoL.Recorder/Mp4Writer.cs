@@ -38,25 +38,33 @@ internal sealed unsafe class Mp4Writer : IDisposable
             Com.Release(ref attributes);
         }
 
-        nint videoOut = VideoType(MF.H264, width, height);
-        MF.Set(videoOut, MF.AverageBitRate, (uint)(BitRateAt1080 * (long)width * height / (1920 * 1080)));
-        MF.Set(videoOut, MF.Profile, 100u); // High: better looking than the default for the same size.
-        _video = AddStream(videoOut);
+        try
+        {
+            nint videoOut = VideoType(MF.H264, width, height);
+            MF.Set(videoOut, MF.AverageBitRate, (uint)(BitRateAt1080 * (long)width * height / (1920 * 1080)));
+            MF.Set(videoOut, MF.Profile, 100u); // High: better looking than the default for the same size.
+            _video = AddStream(videoOut);
 
-        nint audioOut = AudioType(MF.Aac);
-        MF.Set(audioOut, MF.BytesPerSecond, 20000u);
-        _audio = AddStream(audioOut);
+            nint audioOut = AudioType(MF.Aac);
+            MF.Set(audioOut, MF.BytesPerSecond, 20000u);
+            _audio = AddStream(audioOut);
 
-        nint videoIn = VideoType(MF.Rgb32, width, height);
-        MF.Set(videoIn, MF.DefaultStride, (uint)(width * 4)); // Positive: the top row comes first.
-        SetInput(_video, videoIn);
+            nint videoIn = VideoType(MF.Rgb32, width, height);
+            MF.Set(videoIn, MF.DefaultStride, (uint)(width * 4)); // Positive: the top row comes first.
+            SetInput(_video, videoIn);
 
-        nint audioIn = AudioType(MF.Pcm);
-        MF.Set(audioIn, MF.BlockAlignment, (uint)AudioBlock);
-        MF.Set(audioIn, MF.BytesPerSecond, (uint)(AudioRate * AudioBlock));
-        SetInput(_audio, audioIn);
+            nint audioIn = AudioType(MF.Pcm);
+            MF.Set(audioIn, MF.BlockAlignment, (uint)AudioBlock);
+            MF.Set(audioIn, MF.BytesPerSecond, (uint)(AudioRate * AudioBlock));
+            SetInput(_audio, audioIn);
 
-        Com.Check(((delegate* unmanaged<nint, int>)Com.Method(_writer, 5))(_writer), "BeginWriting");
+            Com.Check(((delegate* unmanaged<nint, int>)Com.Method(_writer, 5))(_writer), "BeginWriting");
+        }
+        catch
+        {
+            Dispose(); // It holds the file open.
+            throw;
+        }
     }
 
     public long VideoEnd => _videoEnd;

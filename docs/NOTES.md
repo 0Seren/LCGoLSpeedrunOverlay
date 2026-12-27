@@ -177,3 +177,8 @@ Present is hooked from the game's own device and swap chain, not `EndScene`, whi
 Loading The Summoning from the main menu, the game shows no frame for about 0.3 s just after the load ends,
 with recording off too (measured 27 December 2026), so it is not the recorder. Restarting from the Level
 Complete screen showed no such pause. The level timer is already running, so the pause counts.
+
+After a failure in recording (review of PR #18): only a video that was completed is filed; one failing does
+not end the recorder; the overlay checks that the recorder's process is alive before each level; and frames
+waiting to be sent are called off, not waited for, before their memory is released. A lost device (tabbing
+out) skips frames and keeps the video. Only the recorder's side of this has been made to fail in a test.

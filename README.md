@@ -28,7 +28,8 @@ ones in `PBs` (one video in both takes its space once). Rename a video to keep i
 
 The videos are limited to 30 GB or a quarter of your free space, whichever is less. Nothing is recorded
 with under 10 GB free. The longest video is 10 minutes with under 50 GB free, 20 up to 500 GB, and 30
-above that. The main menu says whether levels are being recorded.
+above that. The main menu says whether levels are being recorded. Tabbing out of the game does not end a
+video; its last picture is held until you are back.
 
 These go in `%LOCALAPPDATA%\LCGoLOverlay\settings.json`, read when the overlay starts:
 
@@ -37,6 +38,7 @@ These go in `%LOCALAPPDATA%\LCGoLOverlay\settings.json`, read when the overlay s
 | `RecordVideos` | `true` or `false` |
 | `VideoResolution` | `"Auto"` (720p with under 50 GB free), `"1080p"`, `"720p"` |
 | `VideoFolder` | A folder such as `"D:\\LCGoL"`; `null` for Videos |
+| `LeaderboardUrl` | The address of a Google Sheet to use instead of the community's; `null` for that one |
 
 Times are saved in `%LOCALAPPDATA%\LCGoLOverlay`: levels in `runs.jsonl` and full runs in
 `fullruns.jsonl`, one JSON object per line, under the SteamID of whoever is signed in. Put a
@@ -69,12 +71,14 @@ On each `EndScene`: `GameReader` takes a `GameSnapshot`, `GameStateTracker` upda
 
 ## Leaderboards
 
-Entries come from an `ILeaderboardSource`; `RunHistory` is the only one so far. A source must return
-at once and do its loading in the background. Comparison rules live in `Leaderboard`, which does not
-care where entries came from. Submitting runs anywhere would be separate from reading them.
+Entries come from an `ILeaderboardSource`. `RunHistory` holds the times on this PC and `SheetLeaderboard`
+the published ones; `RunRecorder.Standings` puts the two together. A source must return at once and do
+its loading in the background. Comparison rules live in `Leaderboard`, which does not care where entries
+came from.
 
-An online source should probably have the launcher download to a file that the overlay reads, to keep
-networking out of the game process.
+`LeaderboardDownload` fetches the community's public Google Sheet as CSV, on a background thread of the
+game's process, and the last good copy is kept for when it cannot be reached. The sheet is only read:
+admins add runs to it by hand. Another source, such as speedrun.com, would be another `ILeaderboardSource`.
 
 Full game runs: `RunRules` turns the game state into `RunSignals` (start, split, reset, load), and
 `FullRunTimer` acts on them. Another consumer, such as a LiveSplit connection, would take the same
@@ -86,7 +90,7 @@ signals.
   calling that twice per frame; nothing may rely on the number, which other graphics settings could
   change.
 - Anything held in video memory must be released before `Reset`, or alt-tabbing breaks the game.
-  Keep such resources in `OverlayRenderer`.
+  Keep such resources in `OverlayRenderer`, or for recording in `FrameCopier`.
 - Only the render thread may release them, so stopping is a request that the next frame carries out.
 - Speedrunning needs VSync at 60 FPS; drawing must stay cheap.
 - A loaded DLL cannot be unloaded. Each launch injects a fresh copy and stops the previous one.

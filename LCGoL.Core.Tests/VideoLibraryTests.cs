@@ -75,6 +75,33 @@ public sealed class VideoLibraryTests : IDisposable
         Assert.True(File.Exists(Path.Combine(folder, "my favourite.mp4")));
     }
 
+    [Fact]
+    public void KeepsToTheLimitAfterAFolderIsDeleted()
+    {
+        Keep(10);
+        Directory.Delete(Path.Combine(_root, "ILs", "Spider Tomb", "Recent"), recursive: true);
+
+        Keep(20, limit: 200, level: GameLevel.TempleGrounds);
+        Keep(30, limit: 200, level: GameLevel.TempleGrounds);
+
+        Assert.Empty(In("PBs"));
+        Assert.Equal(200, _library.TotalSize());
+    }
+
+    [Fact]
+    public void PassesOverAVideoThatIsBeingWatched()
+    {
+        Keep(10);
+        Keep(20, level: GameLevel.TempleGrounds);
+        var watched = Directory.GetFiles(Path.Combine(_root, "ILs", "Spider Tomb", "PBs"))[0];
+        using (File.Open(watched, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Keep(30, limit: 200, level: GameLevel.TheSummoning);
+
+        Assert.Equal([10], In("PBs"));
+        Assert.Empty(In("PBs", "Temple Grounds"));
+        Assert.Equal([30], In("Recent", "The Summoning"));
+    }
+
     [Theory]
     [InlineData(5, null, null)]
     [InlineData(40, 720, 10)]

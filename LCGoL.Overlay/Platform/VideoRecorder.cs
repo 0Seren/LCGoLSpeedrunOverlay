@@ -12,14 +12,12 @@ namespace LCGoL.Overlay.Platform;
 /// </summary>
 internal sealed class VideoRecorder : IDisposable
 {
-    private const long FrameInterval = RecordingClock.PerSecond / 60;
-
     private FrameSender? _sender;
     private FrameCopier? _copier;
     private string? _path;
     private bool _announced;
     private int _width, _height;
-    private long _due;
+    private FramePacer _pacer = new();
 
     // Time taken on the game's render thread.
     private int _frames, _skipped;
@@ -39,7 +37,7 @@ internal sealed class VideoRecorder : IDisposable
         _sender.TakeStatistics();
         _path = path;
         _announced = false;
-        _due = 0;
+        _pacer = new();
         _frames = _skipped = 0;
         _total = _worst = 0;
         Log.Write($"Recording to {path}");
@@ -82,11 +80,8 @@ internal sealed class VideoRecorder : IDisposable
             Collect();
 
             long now = RecordingClock.Now;
-            if (now >= _due - FrameInterval / 8)
-            {
-                _due = now - _due > FrameInterval ? now + FrameInterval : _due + FrameInterval;
+            if (_pacer.Take(now))
                 Begin(device, now);
-            }
 
             double milliseconds = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             _frames++;

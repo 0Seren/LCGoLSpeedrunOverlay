@@ -12,8 +12,7 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
     private long? _start;
     private int _frames;
     private int _loudest;
-    private int _missing;
-    private long _longestGap;
+    private VideoTimeline _timeline = new();
 
     public void Handle(in Message message, ReadOnlySpan<byte> payload)
     {
@@ -26,9 +25,12 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
 
             case MessageKind.Frame when _video is not null:
                 _start ??= message.Time;
-                NoteGap(message.Time - _start.Value - _video.VideoEnd);
-                _video.WriteFrame(payload, message.Time - _start.Value);
-                _frames++;
+                if (_timeline.Place(message.Time - _start.Value) is { } place)
+                {
+                    _video.WriteFrame(payload, place);
+                    _frames++;
+                }
+
                 break;
 
             case MessageKind.End:
@@ -54,25 +56,13 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
 
     public void Dispose() => Stop(keep: false, 0);
 
-    // A gap in the pictures shows as a hitch: the last one is repeated over it.
-    private void NoteGap(long gap)
-    {
-        const long Frame = RecordingClock.PerSecond / 60;
-        if (_frames == 0 || gap < Frame / 2)
-            return;
-
-        _missing += (int)((gap + Frame / 2) / Frame);
-        _longestGap = Math.Max(_longestGap, gap);
-    }
-
     private void Begin(string path, int width, int height)
     {
         _path = path;
         _start = null;
         _frames = 0;
         _loudest = 0;
-        _missing = 0;
-        _longestGap = 0;
+        _timeline = new();
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
         {
@@ -101,7 +91,7 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
                 _video.Finish();
                 log($"Saved {_path}: {_frames} frames, {TimeSpan.FromTicks(_video.VideoEnd):m\\:ss\\.fff}, " +
                     $"{new FileInfo(_path).Length / 1_000_000} MB, loudest sound {_loudest * 100 / short.MaxValue}%, " +
-                    $"{_missing} pictures repeated to fill gaps (longest {_longestGap / 10_000} ms)");
+                    $"{_timeline.Missing} pictures repeated to fill gaps (longest {_timeline.LongestGap} frames)");
             }
             else
             {

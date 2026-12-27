@@ -115,16 +115,15 @@ Also verified in game (solo): run history across restarts, personal best compari
 excluded, and the spinning indicator at 60 FPS. Every run is recorded as Any%, because All Rewards
 cannot be told apart yet. Co-op is still untested.
 
-The full game splitter is built and unit tested but not yet seen in game. It assumes that the last
-level ends on a Level Complete screen, as Fatalis's autosplitter does. A co-op run records only the
+The full game splitter has been through a complete solo run in game (14 splits). A co-op run records only the
 signed in player; the partner's name is needed before co-op times go online.
 
 ## Next
 
 1. More settings (issue #8) as they are needed.
-2. Online leaderboard (#10): the sheet is set up (`LeaderboardDownload.Sheet`) and has no runs yet.
+2. A settings window in the launcher.
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
-4. Sub-area splits (#13), map popups (#2), recording (#9).
+4. Sub-area splits (#13) and map popups (#2).
 5. Port what is still wanted from the old .NET Framework / LiveSplit version, which is on the
    `livesplit-wip` branch.
 

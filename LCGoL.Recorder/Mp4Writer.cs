@@ -63,6 +63,8 @@ internal sealed unsafe class Mp4Writer : IDisposable
 
     public void WriteFrame(ReadOnlySpan<byte> pixels, long time)
     {
+        // Left to itself, the encoder fills a gap with the picture that ends it, showing it too early.
+        Hold(time - FrameDuration / 2);
         time = Math.Max(time, _videoEnd > 0 ? _videoEnd - FrameDuration + 1 : 0); // Times must only go up.
         Com.Release(ref _lastPicture);
         _lastPicture = MF.Buffer(pixels);

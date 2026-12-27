@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
 using LCGoL.Core.Leaderboards;
@@ -87,6 +88,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         }
 
         _device = device;
+        long started = Stopwatch.GetTimestamp();
         ApplyHotkeys();
 
         _game = _reader.Read(_game);
@@ -122,6 +124,11 @@ internal sealed class OverlayRuntime : IDeviceListener
         UpdateRecording(timerEvent, finished);
         UpdateFullRun();
         _renderer.Draw(device, _tracker.State, _game);
+
+        // To tell a pause of the game's own from one the overlay causes.
+        var taken = Stopwatch.GetElapsedTime(started);
+        if (taken.TotalMilliseconds > 50)
+            Log.Write($"The overlay took {taken.TotalMilliseconds:0} ms on one frame.");
     }
 
     private void ApplyHotkeys()

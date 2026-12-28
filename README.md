@@ -65,6 +65,7 @@ Needs the .NET 11 SDK and the "Desktop development with C++" workload in Visual 
 | `LCGoL.Overlay.SmokeTest` | Runs the DLL against a real Direct3D 9 device | |
 | `LCGoL.Launcher` | Injects and stops the DLL | No game logic |
 | `LCGoL.Recorder` | Encodes the videos in its own 64-bit process | The game only hands it frames |
+| `LiveSplit.LCGoL` | The LiveSplit autosplitter, the only part on .NET Framework (4.8) | Compiles in the shared rules it needs, so it stays one file |
 
 On each `EndScene`: `GameReader` takes a `GameSnapshot`, `GameStateTracker` updates the state, and
 `OverlayRenderer` asks each `IWidget` to draw.
@@ -81,8 +82,19 @@ game's process, and the last good copy is kept for when it cannot be reached. Th
 admins add runs to it by hand. Another source, such as speedrun.com, would be another `ILeaderboardSource`.
 
 Full game runs: `RunRules` turns the game state into `RunSignals` (start, split, reset, load), and
-`FullRunTimer` acts on them. Another consumer, such as a LiveSplit connection, would take the same
-signals.
+`FullRunTimer` acts on them. The LiveSplit autosplitter acts on the same signals, but there LiveSplit
+owns the timer.
+
+## LiveSplit autosplitter
+
+In development, and not in the releases yet. It starts, splits, pauses for loads and resets by the
+rules of [Fatalis's autosplitter](https://github.com/fatalis/LiveSplit.LaraCroftGoL). To try it:
+
+1. Run `build.cmd`, close LiveSplit, and copy `bin\LiveSplit.LCGoL.dll` to LiveSplit's `Components` folder.
+2. In LiveSplit's splits editor, deactivate the autosplitter it offers, or runs are split twice.
+3. In the layout editor, add **Control > Lara Croft and the Guardian of Light**, and compare against Game Time.
+
+Its log is `%TEMP%\LCGoLOverlay\livesplit.log`.
 
 ## Things to know
 

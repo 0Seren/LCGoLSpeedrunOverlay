@@ -2,8 +2,7 @@
 
 ## Decisions (with the project owner, December 2026)
 
-- Stand-alone app with an in-game overlay, in C# only. LiveSplit support comes much later and would
-  only launch this app.
+- Stand-alone app with an in-game overlay, in C# only, plus a LiveSplit autosplitter (see LiveSplit).
 - No EasyHook: it could get stuck until a PC restart.
 - Maintainability matters. The old code's bitmap handling and memory watching are not a model to copy.
 - Timing is load removed time, not the in-game timer, which is broken.
@@ -28,8 +27,7 @@
   alone because it repeats every revolution half; a running clock beside it has been suggested.
 
 - Full game runs: build our own splitter (to see splits in game, and for people without LiveSplit),
-  keeping the run rules separate from what acts on them. Later, the same `RunSignals` can drive
-  LiveSplit; those users would turn Fatalis's autosplitter off to avoid double splits.
+  keeping the run rules separate from what acts on them. The same `RunSignals` drive LiveSplit.
 - Splits go bottom left and debug info bottom right (others may prefer otherwise; `ScreenLayout`).
   Totec's portrait mirrors Lara's on the right in co-op.
 - The IL time and its PB are always visible left of Lara's portrait (`LevelTimePanel`); the run
@@ -88,9 +86,30 @@
 - The old `ResetHook` returned success even when `Reset` failed.
 
 ### LiveSplit
-- LiveSplit has a built-in server (named pipe `\\.\pipe\LiveSplit`, or TCP 16834) taking newline
-  terminated commands such as `starttimer`, `split`, `pausegametime`. No component would be needed.
-  Not yet checked: whether the runner must start it each time.
+Decisions (December 2026):
+- One DLL, `LiveSplit.LCGoL.dll`, in this repository. It will carry the launcher, overlay and recorder
+  inside it, unpack them and run them. Everything but this DLL stays on the current .NET.
+- LiveSplit owns the timer for full runs, and the overlay will show LiveSplit's time and splits, so
+  there is one clock. Without LiveSplit the overlay times the run itself. ILs are always our own timer.
+- The overlay is off by default for LiveSplit users: an update must not inject into anyone's game unasked.
+- People install it by hand until testing is done. Only then ask to replace Fatalis's entry in
+  `LiveSplit.AutoSplitters.xml`, after asking them and the game's moderators.
+- Steps: timing only; bundle and start the overlay; settings page; release and updates; the listing.
+
+How LiveSplit 1.8.37 behaves (read in its source):
+- A game can be in the autosplitter list only once.
+- The list downloads a component DLL only if it is missing. Later versions come from the update XML the
+  component's factory points to (`XMLURL`), checked at startup; the user is asked. A new file name in the
+  list therefore reaches everyone, and a changed DLL under the same name does not.
+- Its release says .NET 4.8.1, but its source went back to 4.8 on 1 December 2026 to support Windows 7
+  and older Windows 10. So we target 4.8.
+- Versions 1.8.15 to 1.8.28 do not ship `System.Memory.dll`, so the shared code avoids `Span`.
+- `build.ps1` may set `Platform=x86` for the native projects. The component must stay AnyCPU, or 64-bit
+  LiveSplit silently does not load it.
+- Checked with a scripted fake game against Fatalis's v1.4.1 release DLL (5 levels each, solo and co-op, with loads,
+  deaths and a flickering end screen): splits agreed within 1 ms. Both poll every 15 ms, so both were
+  up to 42 ms from the fake game's own time. Not yet run against the real game.
+- Before step 4, `build.yml` must mark `-beta` tags as pre-releases, or the "latest" download is a beta.
 
 ## Status
 

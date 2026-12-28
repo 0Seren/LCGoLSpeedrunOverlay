@@ -7,7 +7,7 @@ namespace LCGoL.Core.Tests;
 
 public class GameReaderTests
 {
-    private sealed class FakeMemory : IMemoryReader
+    private sealed unsafe class FakeMemory : IMemoryReader
     {
         private readonly Dictionary<nint, byte> _bytes = [];
 
@@ -26,12 +26,14 @@ public class GameReaderTests
             Write(address, bytes);
         }
 
-        public bool TryRead(nint address, Span<byte> buffer)
+        public bool TryRead(nint address, byte* buffer, int length)
         {
-            for (int i = 0; i < buffer.Length; i++)
+            for (int i = 0; i < length; i++)
             {
-                if (!_bytes.TryGetValue(address + i, out buffer[i]))
+                if (!_bytes.TryGetValue(address + i, out byte value))
                     return false;
+
+                buffer[i] = value;
             }
 
             return true;
@@ -60,6 +62,21 @@ public class GameReaderTests
         memory.Write(0x400000 + 0xCA8E1C, bytes);
 
         Assert.Equal("alc_1_it_beginning", new GameReader(memory).Read(default).AreaCode);
+    }
+
+    [Fact]
+    public void Notices_the_area_changing()
+    {
+        var memory = new FakeMemory();
+        var reader = new GameReader(memory);
+        memory.Write(0x400000 + 0xCA8E1C, new byte[64]);
+
+        // Same length, longer, then shorter than the one before.
+        foreach (string area in (string[])["area_1", "area_2", "area_10", "area"])
+        {
+            memory.Write(0x400000 + 0xCA8E1C, Encoding.ASCII.GetBytes(area + "\0"));
+            Assert.Equal(area, reader.Read(default).AreaCode);
+        }
     }
 
     [Fact]

@@ -1,11 +1,10 @@
-using System.Runtime.InteropServices;
 using System.Text;
 using LCGoL.Core.Memory;
 
 namespace LCGoL.Core.Game;
 
 /// <summary>Turns game memory into <see cref="GameSnapshot"/>s.</summary>
-public sealed class GameReader(IMemoryReader memory)
+public sealed unsafe class GameReader(IMemoryReader memory)
 {
     private const int AreaCodeCapacity = 64;
 
@@ -30,27 +29,41 @@ public sealed class GameReader(IMemoryReader memory)
 
     private T Read<T>(PointerPath path, T fallback) where T : unmanaged
     {
-        T value = default;
+        T value;
         return path.TryResolve(memory, out nint address)
-               && memory.TryRead(address, MemoryMarshal.AsBytes(new Span<T>(ref value)))
+               && memory.TryRead(address, (byte*)&value, sizeof(T))
             ? value
             : fallback;
     }
 
     private string ReadAreaCode(string? fallback)
     {
-        Span<byte> bytes = stackalloc byte[AreaCodeCapacity];
-        if (!GameAddresses.AreaCode.TryResolve(memory, out nint address) || !memory.TryRead(address, bytes))
+        byte* bytes = stackalloc byte[AreaCodeCapacity];
+        if (!GameAddresses.AreaCode.TryResolve(memory, out nint address) || !memory.TryRead(address, bytes, AreaCodeCapacity))
             return fallback ?? "";
 
-        int length = bytes.IndexOf((byte)0);
-        if (length >= 0)
-            bytes = bytes[..length];
+        int length = 0;
+        while (length < AreaCodeCapacity && bytes[length] != 0)
+            length++;
 
         // This runs every frame, so only allocate a string when the area changes.
-        if (!Ascii.Equals(bytes, _areaCode))
-            _areaCode = Encoding.ASCII.GetString(bytes);
+        if (!IsAreaCode(bytes, length))
+            _areaCode = Encoding.ASCII.GetString(bytes, length);
 
         return _areaCode;
+    }
+
+    private bool IsAreaCode(byte* bytes, int length)
+    {
+        if (length != _areaCode.Length)
+            return false;
+
+        for (int i = 0; i < length; i++)
+        {
+            if (bytes[i] != _areaCode[i])
+                return false;
+        }
+
+        return true;
     }
 }

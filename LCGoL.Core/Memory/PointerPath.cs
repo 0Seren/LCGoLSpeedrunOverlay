@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-
 namespace LCGoL.Core.Memory;
 
 /// <summary>
@@ -8,18 +6,14 @@ namespace LCGoL.Core.Memory;
 /// </summary>
 public sealed class PointerPath(int moduleOffset, params int[] offsets)
 {
-    public bool TryResolve(IMemoryReader memory, out nint address)
+    public unsafe bool TryResolve(IMemoryReader memory, out nint address)
     {
         address = memory.ModuleBase + moduleOffset;
-        Span<byte> pointer = stackalloc byte[sizeof(uint)];
 
         foreach (int offset in offsets)
         {
-            if (!memory.TryRead(address, pointer))
-                return false;
-
-            uint target = BinaryPrimitives.ReadUInt32LittleEndian(pointer);
-            if (target == 0)
+            uint target;
+            if (!memory.TryRead(address, (byte*)&target, sizeof(uint)) || target == 0)
                 return false;
 
             address = unchecked((nint)(target + (uint)offset));

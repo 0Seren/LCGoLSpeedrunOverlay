@@ -1,4 +1,4 @@
-# Tests, then builds the overlay, launcher and recorder into bin\.
+# Tests, then builds the overlay, launcher, recorder and LiveSplit autosplitter into bin\.
 # Needs the .NET 11 SDK and the "Desktop development with C++" workload in Visual Studio.
 param(
     [string] $Output = (Join-Path $PSScriptRoot 'bin'),
@@ -48,6 +48,7 @@ Invoke-Dotnet test --project (Join-Path $PSScriptRoot 'LCGoL.Core.Tests')
 if (-not $recorderPublished) { Invoke-Dotnet publish $recorder -c Release -o $Output }
 Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Launcher') -c Release -o $Output @native
 Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Overlay') -c Release -o $Output @native
+Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LiveSplit.LCGoL') -c Release -o $Output
 if ($SkipSmokeTest) {
     Write-Warning 'Smoke test skipped as asked.'
 } elseif (Get-Process lcgol -ErrorAction Ignore) {

@@ -108,6 +108,11 @@ Decisions (December 2026):
   the level times window instead, from our own times, so without the overlay there is neither.
 - `VideoFiles.Find` matches a video to a run by level, time and date. A renamed video is not found.
 
+- After a crash the game comes back without a `Reset` signal, so `Start` must end the old run itself.
+- Either side can find `settings.json` in use by the other: reading and saving are both tried again.
+- Not known: whether a co-op load can start while the end screen flag is still up. It is handled as Fatalis does,
+  which pauses at once; look at it in the co-op test.
+
 How LiveSplit 1.8.37 behaves (read in its source):
 - A game can be in the autosplitter list only once.
 - The list downloads a component DLL only if it is missing. Later versions come from the update XML the

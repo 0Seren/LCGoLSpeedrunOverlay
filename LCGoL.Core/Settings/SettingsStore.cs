@@ -9,6 +9,8 @@ namespace LCGoL.Core.Settings;
 /// </summary>
 public sealed class SettingsStore
 {
+    private const int SaveAttempts = 10;
+
     private readonly string _path;
     private readonly Action<Exception> _onError;
     private readonly Lock _lock = new();
@@ -69,13 +71,24 @@ public sealed class SettingsStore
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
+            // LiveSplit may be replacing the file right now, so look again next time.
+            if (e is IOException)
+                _seen = default;
+
             _onError(e);
         }
 
         return null;
     }
 
+    // Fails while LiveSplit is reading the file, which takes a moment.
     private void Save(OverlaySettings settings)
+    {
+        for (int attempt = 1; !TrySave(settings, lastAttempt: attempt == SaveAttempts) && attempt < SaveAttempts; attempt++)
+            Thread.Sleep(50);
+    }
+
+    private bool TrySave(OverlaySettings settings, bool lastAttempt)
     {
         try
         {
@@ -85,10 +98,14 @@ public sealed class SettingsStore
             var unfinished = $"{_path}.{Environment.ProcessId}.tmp";
             File.WriteAllText(unfinished, JsonSerializer.Serialize(settings, SettingsJson.Default.OverlaySettings));
             File.Move(unfinished, _path, overwrite: true);
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _onError(e);
+            if (lastAttempt)
+                _onError(e);
+
+            return false;
         }
     }
 }

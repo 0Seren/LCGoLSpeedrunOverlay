@@ -36,9 +36,9 @@ public sealed class RunRules(TimeProvider clock)
     public static bool IsAtFirstLevelStart(in GameSnapshot game) =>
         game.AreaCode == FirstAreaCode && game.GameTime == TimeSpan.Zero;
 
-    public RunSignals Update(GameState state, in GameSnapshot game)
+    /// <param name="loading">From <see cref="GameStateTracker.IsLoading"/>.</param>
+    public RunSignals Update(bool loading, in GameSnapshot game)
     {
-        bool loading = state == GameState.InLoadScreen;
         var signals = RunSignals.None;
 
         // Nothing has changed until there is something to compare with.

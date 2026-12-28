@@ -15,9 +15,6 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 
 var workDirectory = Path.Combine(Path.GetTempPath(), "LCGoLOverlay");
 var logPath = Path.Combine(workDirectory, "overlay.log");
-Housekeeping.RemoveOldCopies(workDirectory);
-Housekeeping.RotateLog(logPath);
-
 // Two launchers would run two recorders for one game. One that is still stopping needs a few seconds.
 using var onlyOne = new Mutex(false, "LCGoLOverlayLauncher");
 if (!TryTake(onlyOne, unattended ? TimeSpan.FromSeconds(15) : TimeSpan.Zero))
@@ -26,6 +23,10 @@ if (!TryTake(onlyOne, unattended ? TimeSpan.FromSeconds(15) : TimeSpan.Zero))
     WaitForEnter();
     return 1;
 }
+
+// Only now, as another launcher would be using them.
+Housekeeping.RemoveOldCopies(workDirectory);
+Housekeeping.RotateLog(logPath);
 
 var builtDll = Path.Combine(AppContext.BaseDirectory, OverlayInjector.DllName);
 if (!File.Exists(builtDll))
@@ -45,6 +46,11 @@ while ((game = Process.GetProcessesByName("lcgol").FirstOrDefault()) is null || 
 
     Thread.Sleep(250);
 }
+
+// The game may have been there all along. If we were told to stop while waiting for the last launcher, that
+// shows as soon as the input is read.
+if (enter?.Wait(TimeSpan.FromMilliseconds(250)) == true)
+    return 0;
 
 var recorderLogPath = Path.Combine(workDirectory, "recorder.log");
 Housekeeping.RotateLog(recorderLogPath);

@@ -311,7 +311,7 @@ internal sealed class OverlayRuntime : IDeviceListener
 
     private void UpdateFullRun()
     {
-        var signals = _rules.Update(_tracker.State, _game);
+        var signals = _rules.Update(_tracker.IsLoading, _game);
         var runEvent = _fullRun.Update(signals, _game);
         if (runEvent != FullRunEvent.None)
         {

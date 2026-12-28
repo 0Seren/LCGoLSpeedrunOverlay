@@ -34,7 +34,7 @@ public sealed class FullRunTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, true);
 
     private FullRunEvent Step(GameSnapshot game, GameState state = GameState.InLevel) =>
-        _timer.Update(_rules.Update(state, game), game);
+        _timer.Update(_rules.Update(state == GameState.InLoadScreen, game), game);
 
     private FullRunEvent Start()
     {

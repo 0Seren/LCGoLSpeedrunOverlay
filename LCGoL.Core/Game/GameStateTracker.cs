@@ -16,6 +16,12 @@ public sealed class GameStateTracker
 
     public GameState State { get; private set; } = GameState.Other;
 
+    /// <summary>
+    /// Whether the game is loading. In co-op that can be before <see cref="State"/> says so, if the end screen's
+    /// flag is still up.
+    /// </summary>
+    public bool IsLoading { get; private set; }
+
     /// <returns>True if <see cref="State"/> changed.</returns>
     public bool Update(in GameSnapshot current)
     {
@@ -29,13 +35,12 @@ public sealed class GameStateTracker
 
     private GameState Classify(in GameSnapshot previous, in GameSnapshot current)
     {
+        // Followed on the end screen too, because a load is only noticed as it starts.
+        IsLoading = IsLoading ? !LoadFinished(previous, current) : LoadStarted(previous, current);
         if (current.IsOnEndScreen)
             return GameState.InEndScreen;
 
-        bool loading = State == GameState.InLoadScreen
-            ? !LoadFinished(previous, current)
-            : LoadStarted(previous, current);
-        if (loading)
+        if (IsLoading)
             return GameState.InLoadScreen;
 
         if (!current.HasControl)
@@ -49,7 +54,7 @@ public sealed class GameStateTracker
 
     private static bool LoadStarted(in GameSnapshot previous, in GameSnapshot current) => current.PlayerCount switch
     {
-        1 => current.SinglePlayerLoading == 1 && previous.SinglePlayerLoading != 1,
+        1 => current.SinglePlayerLoading == 1 && previous.SinglePlayerLoading != 1 && !current.IsOnEndScreen,
         > 1 => (current.CoopLoading == 2 && previous.CoopLoading == 7)              // new game
                || (current.CoopDeathLoading == 1 && previous.CoopDeathLoading == 0) // death
                || (current.CoopLoading == 2 && previous.CoopLoading == 1),          // level change

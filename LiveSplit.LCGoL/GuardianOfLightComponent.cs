@@ -72,7 +72,11 @@ internal sealed class GuardianOfLightComponent : LogicComponent
             _timer.Reset();
 
         if (signals.HasFlag(RunSignals.Start))
+        {
+            // After a crash the game comes back without a Reset, and Start does nothing during a run.
+            _timer.Reset();
             _timer.Start();
+        }
 
         if (signals.HasFlag(RunSignals.Split))
             _timer.Split();

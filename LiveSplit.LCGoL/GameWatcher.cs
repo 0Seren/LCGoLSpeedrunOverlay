@@ -33,7 +33,7 @@ internal sealed class GameWatcher : IDisposable
         Game = _reader!.Read(Game);
         _tracker.Update(Game);
         _rules.StartsRuns = startRuns;
-        return _rules.Update(_tracker.State, Game);
+        return _rules.Update(_tracker.IsLoading, Game);
     }
 
     private bool TryAttach()
@@ -63,6 +63,7 @@ internal sealed class GameWatcher : IDisposable
         _process = null;
         _reader = null;
         GameId = null;
+        Game = default; // Or its display settings would still be checked.
         Log.Write("The game has closed.");
     }
 

@@ -88,8 +88,9 @@ if ($SkipSmokeTest) {
     Invoke-Dotnet run --project (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest') -c Release -- $overlay --recorder (Join-Path $Output 'LCGoL.Recorder.exe')
 
     # Windows treats a program differently the first time it runs, so also run a copy that it has not seen before.
+    # Built there rather than copied, because where it is normally built depends on the environment set up above.
     $copy = Join-Path ([IO.Path]::GetTempPath()) "lcgol-smoke-$([Guid]::NewGuid().ToString('N'))"
-    Copy-Item (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest\bin\Release\net11.0-windows\win-x86') $copy -Recurse
+    Invoke-Dotnet build (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest') -c Release -o $copy
     & (Join-Path $copy 'LCGoL.Overlay.SmokeTest.exe') $overlay
     $result = $LASTEXITCODE
     Remove-Item $copy -Recurse -Force -ErrorAction Ignore

@@ -84,5 +84,14 @@ if ($SkipSmokeTest) {
 } elseif (Get-Process lcgol -ErrorAction Ignore) {
     Write-Warning 'Smoke test skipped: the running game holds the screen.'
 } else {
-    Invoke-Dotnet run --project (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest') -c Release -- (Join-Path $Output 'LCGoL.Overlay.dll') --recorder (Join-Path $Output 'LCGoL.Recorder.exe')
+    $overlay = Join-Path $Output 'LCGoL.Overlay.dll'
+    Invoke-Dotnet run --project (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest') -c Release -- $overlay --recorder (Join-Path $Output 'LCGoL.Recorder.exe')
+
+    # Windows treats a program differently the first time it runs, so also run a copy that it has not seen before.
+    $copy = Join-Path ([IO.Path]::GetTempPath()) "lcgol-smoke-$([Guid]::NewGuid().ToString('N'))"
+    Copy-Item (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest\bin\Release\net11.0-windows\win-x86') $copy -Recurse
+    & (Join-Path $copy 'LCGoL.Overlay.SmokeTest.exe') $overlay
+    $result = $LASTEXITCODE
+    Remove-Item $copy -Recurse -Force -ErrorAction Ignore
+    if ($result -ne 0) { Write-Error 'The smoke test failed as a new program.' -ErrorAction Continue; exit $result }
 }

@@ -18,6 +18,7 @@ internal static unsafe partial class DeviceHooks
     private static Detour? _swapChainPresent;
     private static bool _seenDevice;
     private static bool _resetChanged;
+    private static nint _deviceReset; // The Reset the game's device had when we last looked.
 
     [ThreadStatic]
     private static int _presenting; // One Present may call the other; a frame must be seen once.
@@ -29,6 +30,7 @@ internal static unsafe partial class DeviceHooks
         // Present is hooked later, from the game's device, and again after every install.
         _devicePresent = _swapChainPresent = null;
         _seenDevice = _resetChanged = false;
+        _deviceReset = 0;
 
         // The listener must be in place before the first hooked call can arrive, and Reset must be hooked before
         // anything is drawn: a reset fails unless we have released our video memory first.
@@ -38,8 +40,10 @@ internal static unsafe partial class DeviceHooks
         Log.Write("Hooks installed.");
     }
 
-    private static void HookReset(nint function) =>
-        Hook(ref _reset, function, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&ResetHook);
+    private static void HookReset(nint function) => HookReset(ref _reset, function);
+
+    private static void HookReset(ref Detour? hook, nint function) =>
+        Hook(ref hook, function, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&ResetHook);
 
     /// <exception cref="InvalidOperationException">The function could not be hooked.</exception>
     private static void Hook(ref Detour? hook, nint function, nint replacement)
@@ -78,10 +82,10 @@ internal static unsafe partial class DeviceHooks
                 if (!_seenDevice)
                 {
                     _seenDevice = true;
-                    CheckResetOf(new Device9(device));
                     HookPresent(new Device9(device));
                 }
 
+                FollowReset(new Device9(device));
                 WatchReset();
                 listener.OnEndScene(new Device9(device));
             }
@@ -95,23 +99,48 @@ internal static unsafe partial class DeviceHooks
         return ((delegate* unmanaged[Stdcall]<nint, int>)_endScene!.Trampoline)(device);
     }
 
-    /// <summary>Makes sure that the function we hooked is the one the game's own device uses.</summary>
-    private static void CheckResetOf(Device9 device)
+    /// <summary>
+    /// Makes sure that the function we hooked is the one the game's own device uses. That can change: the first time
+    /// a program runs, Windows gives its device a Reset from apphelp.dll, and takes it away after the first frame.
+    /// </summary>
+    private static void FollowReset(Device9 device)
     {
         nint reset = Com.Method(device.Pointer, (int)Slot.Reset);
+        if (reset == _deviceReset)
+            return;
+
+        _deviceReset = reset;
         if (reset == _reset!.Target)
             return;
 
+        // It may be another program's wrapper round the function we hooked. Our hook works then, so it is only
+        // given up once the other one is in place.
         Log.Write($"The game's device has another Reset, 0x{reset:X8} and not 0x{_reset.Target:X8}. Hooking that one.");
-        if (!_reset.Disable())
-            throw new InvalidOperationException("The Reset hook could not be moved.");
+        Detour? moved = null;
+        try
+        {
+            HookReset(ref moved, reset);
+        }
+        catch (InvalidOperationException e)
+        {
+            Log.Write($"Keeping the first Reset hook: {e.Message}");
+            return;
+        }
 
-        HookReset(reset);
+        if (_reset.Disable())
+        {
+            _reset = moved;
+            return;
+        }
+
+        // With both in place, the hook would call itself for ever.
+        moved!.Disable();
+        Log.Write("Keeping the first Reset hook, because another hook sits on top of it.");
     }
 
     /// <summary>
-    /// Notices another program changing Reset after us, without which a failing reset could not be explained. If it
-    /// put back the original function, our hook is put in again.
+    /// Notices another program changing Reset after us, without which a failing reset could not be explained. If our
+    /// hook is gone, it is put in again.
     /// </summary>
     private static void WatchReset()
     {
@@ -119,9 +148,20 @@ internal static unsafe partial class DeviceHooks
             return;
 
         _resetChanged = true;
-        Log.Write(_reset.Reinstate()
-            ? "Another program had removed our Reset hook. It is back."
-            : "Another program has hooked Reset on top of ours. That is fine if it passes calls on.");
+        if (_reset.Reinstate())
+        {
+            Log.Write("Another program had removed our Reset hook. It is back.");
+        }
+        else if (Detour.IsHooked(_reset.Target))
+        {
+            Log.Write("Another program has hooked Reset on top of ours. That is fine if it passes calls on.");
+        }
+        else
+        {
+            // One that was there before us took its hook away, and ours with it.
+            HookReset(_reset.Target);
+            Log.Write("Another program had removed its Reset hook and ours. Ours is back.");
+        }
     }
 
     // The addresses come from the game's own device: the throwaway one has no swap chain.

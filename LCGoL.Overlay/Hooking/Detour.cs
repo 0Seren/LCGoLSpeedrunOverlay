@@ -85,6 +85,9 @@ internal sealed unsafe class Detour
         return true;
     }
 
+    /// <summary>Whether a function starts the way a hook does: a jump of any kind, or a push and return.</summary>
+    public static bool IsHooked(nint function) => *(byte*)function is 0xE9 or 0xEB or 0xFF or 0x68;
+
     /// <summary>Whether the function still starts with our jump.</summary>
     public bool IsInPlace => _patched != 0 && *(long*)Target == _patched;
 

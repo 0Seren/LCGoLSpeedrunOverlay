@@ -170,11 +170,14 @@ signed in player; the partner's name is needed before co-op times go online.
    `livesplit-wip` branch.
 
 The smoke test's device reset failed twice in a row on 25 December 2026, then passed three times with
-no change to the overlay. On 28 December a reviewer saw it once in 19 runs: `D3DERR_INVALIDCALL`, and no sign in the
-log that our Reset hook ran, so the fonts were still held. It has not been reproduced since (48 runs in a row passed),
-so the cause is not proven. What could have caused it is fixed: a hook that another program gets in the way of is
-tried again instead of being silently absent, Reset is hooked before EndScene, and the game's own device is checked
-to use the Reset we hooked. If another program changes Reset later, the log says so.
+no change to the overlay. The cause was found on 28 December: the first time Windows runs a program, its device's
+`Reset` is a function in `apphelp.dll`, and once the overlay is in, Direct3D's own is put back after the first frame. Our
+hook was then on a function no longer used, so the fonts were still held at the next reset (`D3DERR_INVALIDCALL`). The
+device's `Reset` is now looked at on every frame. `Present` and `EndScene` are not swapped. `build.ps1` also runs the
+smoke test as a program Windows has not seen; running the same copy again always passes.
+
+While looking, two more were fixed: a hook that another program got in the way of was silently absent, and is now tried
+again; and one that another program removes later is put back.
 
 ## Releases
 

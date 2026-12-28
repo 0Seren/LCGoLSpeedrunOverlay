@@ -18,6 +18,9 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
     private long _latestEnd;
     private int _refused;
 
+    // When the video is over even if the game, being tabbed out of, cannot say so.
+    private long End => _result?.HoldUntil ?? _latestEnd;
+
     // How long a picture or sound may take to get here. Only what is later than this is filled in for.
     private const long Delay = RecordingClock.PerSecond / 2;
 
@@ -71,18 +74,20 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
     /// </summary>
     public void FillPause(long now)
     {
-        // Tabbed out of on the Level Complete screen, the game cannot say that the video is over. It is.
-        if (_result is { } result && now - Delay >= result.HoldUntil)
+        if (_video is null)
+            return;
+
+        // This files a finished level, and discards one that has gone on for longer than is kept.
+        if (now - Delay >= End)
         {
             StopCurrent();
             return;
         }
 
-        if (_video is null || _start is not { } start || _video.IsBehind)
+        if (_start is not { } start || _video.IsBehind)
             return;
 
-        // The game cannot end a recording that has gone on too long while it is not running.
-        _video.Hold(Math.Min(now - Delay, _latestEnd) - start);
+        _video.Hold(now - Delay - start);
         KeepSoundUp(_video);
     }
 
@@ -97,7 +102,7 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         if (_start is null)
             return;
 
-        long end = _result?.HoldUntil ?? long.MaxValue;
+        long end = End;
         _audio?.Read((sound, time) =>
         {
             if (time >= end)

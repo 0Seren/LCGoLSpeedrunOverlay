@@ -192,3 +192,4 @@ pictures are left out while the encoder is over a second behind. Measured with t
 
 If the game is tabbed out of on the Level Complete screen, the recorder ends and files the video itself once
 the result has been up its 5 seconds, as the overlay cannot say so until the game is back.
+In the same way it discards an unfinished level that has gone on for longer than a video may be.

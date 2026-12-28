@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="LCGoL.Core.Tests/LCGoL.Core.Tests.csproj" />
+  <Project Path="LCGoL.Core/LCGoL.Core.csproj" />
+  <Project Path="LCGoL.Launcher/LCGoL.Launcher.csproj" />
+  <Project Path="LCGoL.Overlay.SmokeTest/LCGoL.Overlay.SmokeTest.csproj" />
+  <Project Path="LCGoL.Overlay/LCGoL.Overlay.csproj" />
+  <Project Path="LCGoL.Recorder/LCGoL.Recorder.csproj" />
+</Solution>

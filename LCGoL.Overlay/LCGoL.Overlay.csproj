@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The native DLL that runs inside the game. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x86</RuntimeIdentifier>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\NewBest.wav" LogicalName="NewBest.wav" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LCGoL.Core\LCGoL.Core.csproj" />
+  </ItemGroup>
+</Project>

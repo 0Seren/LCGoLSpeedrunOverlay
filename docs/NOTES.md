@@ -1,0 +1,195 @@
+# Project notes
+
+## Decisions (with the project owner, December 2026)
+
+- Stand-alone app with an in-game overlay, in C# only. LiveSplit support comes much later and would
+  only launch this app.
+- No EasyHook: it could get stuck until a PC restart.
+- Maintainability matters. The old code's bitmap handling and memory watching are not a model to copy.
+- Timing is load removed time, not the in-game timer, which is broken.
+- An individual level (IL) is timed from the level finishing loading to the Level Complete screen.
+  All Rewards ILs might need something else; nobody is known to run them.
+- Loading is defined as in https://github.com/fatalis/LiveSplit.LaraCroftGoL (already ported).
+- Leaderboard: our own (proof of concept first). Leave the old community Google Sheet alone and do not
+  import its in-game-timer times. A world record needs video; times without video may be shown only as
+  "unverified" reference. No automated submission for now.
+- Speedrunning requires VSync at 60 FPS, because a higher frame rate moves the player faster.
+- Screen space: the strips below the HUD (bottom left and right) are free during play. The Level
+  Complete screen matters for time and rewards, so do not cover it.
+- The game dislikes alt-tabbing, so the launcher must work when started before the game.
+
+- Times are always saved locally, per Steam account (SteamID and display name, never the login name).
+  Leaderboard sources are separate from leaderboard rules so an online one can be added.
+- A new best plays a sound, as the LiveSplit autosplitter does, but only when beating an earlier time.
+  The owner chose the same sound: `Resources/UI_reward_b_05_left.wav` from that repository (WTFPL),
+  copied to `LCGoL.Overlay/Assets/NewBest.wav`. It appears to be the game's own audio.
+- The spinning rectangle shows that the settings are legal and makes video splicing harder. It sits
+  over gameplay at the right edge, above the stone border, for that reason. It is weak
+  alone because it repeats every revolution half; a running clock beside it has been suggested.
+
+- Full game runs: build our own splitter (to see splits in game, and for people without LiveSplit),
+  keeping the run rules separate from what acts on them. Later, the same `RunSignals` can drive
+  LiveSplit; those users would turn Fatalis's autosplitter off to avoid double splits.
+- Splits go bottom left and debug info bottom right (others may prefer otherwise; `ScreenLayout`).
+  Totec's portrait mirrors Lara's on the right in co-op.
+- The IL time and its PB are always visible left of Lara's portrait (`LevelTimePanel`); the run
+  total ends the splits strip. The debug panel only shows raw game readings, so hiding it loses no
+  timing.
+- Panels are hidden with F6 (IL time), F7 (splits) and F8 (debug), remembered in `settings.json`.
+  Hidden panels are still timed and saved. The spinning rectangle cannot be hidden.
+- Attempts do not count while the debug panel is shown, so it is off by default.
+- Splits are always shown while enabled, menus included. The main menu also lists the F keys.
+- Any% is NG+ on a completed save and All Rewards starts from nothing. ILs are played like Any%, so
+  level times from full runs go on the same IL board. All Rewards is not supported yet.
+- The first level's IL starts with the game's timer, as a full run does. Other levels start when
+  loading ends. A split also counts the time since the previous Level Complete screen.
+- Horizontal splits during play.
+- Leaderboards for the completed and the next level, side by side, are in the top corners from the
+  Level Complete screen until the next load finishes, showing the run just done, the runner's best and
+  position. The owner preferred the corners to keeping the Level Complete screen uncovered. Loading a
+  level from its start (game time 0), from the menu say, shows that level's board too. The game has the
+  new level number by the time the load starts, so a replay is told apart from moving on.
+- Board colours: gold, silver and bronze places, the runner's own best blue, and a slower latest run
+  red on its own row. Beating a best raises a flashing banner.
+- The online leaderboard is a Google Sheet that everyone can read and only the owner and admins can
+  edit. Runs are submitted to them by hand; the app never writes. speedrun.com or something else may
+  replace it behind `ILeaderboardSource`. Columns are in `SheetCsv`. Format the whole sheet as plain
+  text, or Sheets rewrites times and rounds SteamIDs.
+- `leaderboard.csv` in the data folder is used instead of the sheet (`docs/sample-leaderboard.csv`).
+
+## Lessons learned
+
+### The game and Direct3D
+- `lcgol.exe` is 32-bit, loads at 0x400000 and uses the system `d3d9.dll`. Steam's overlay is loaded too.
+- It has been seen calling `EndScene` twice per frame (about 120/s; triple buffering setting not
+  noted, and nothing relies on the number) and never `IDirect3DDevice9.Present`. Drawing in a
+  Present hook shows nothing. This likely explains the old code's repeated game times per frame.
+- `EndScene` in d3d9 starts `6A 14 B8 ..`, not the hot patch prologue `8B FF 55 8B EC`, so the hook
+  relocates whole instructions.
+- A NULLREF device is enough to find function addresses, but has no swap chain.
+- Release video memory before `Reset`, on the render thread, or alt-tabbing breaks the game.
+- The memory protection patch from the owner's C++ wrapper
+  (https://github.com/0Seren/LCGoL-D3D9-Wrapper, `MemoryProtectionHack.cpp`) is **not needed** for these
+  hooks: verified in game, including alt-tab and exit. A C# port is in commit e46c45f if ever needed.
+
+### .NET
+- Native AOT libraries cannot be unloaded. Each launch loads a fresh copy and stops the old one.
+- Native AOT needs the MSVC x86/x64 linker (the "Desktop development with C++" workload), though no C++
+  is written. Runners do not need it.
+
+### Tooling problems seen
+- The Visual Studio installer failed updating the VC++ Redistributable (error 1622, cannot open its log),
+  leaving `link.exe` installed but the component unregistered. `build.ps1` works around it.
+- A double-clicked console window closes on exit and hides errors, so the launcher waits for Enter.
+
+### Bugs found in old code (not copied)
+- `TimeSpanExtensions.ToTimerString` padded milliseconds on the right: 5 ms showed as `.500`.
+- The C++ wrapper's `GameData.cpp` set `_validsettings = true` straight after the check that cleared it.
+- The old `ResetHook` returned success even when `Reset` failed.
+
+### LiveSplit
+- LiveSplit has a built-in server (named pipe `\\.\pipe\LiveSplit`, or TCP 16834) taking newline
+  terminated commands such as `starttimer`, `split`, `pausegametime`. No component would be needed.
+  Not yet checked: whether the runner must start it each time.
+
+## Status
+
+Verified in game: injection, hooks, VSync check, 60 FPS, alt-tab, game exit, the status panel, and the
+solo state transitions (load, cutscene, level, end screen, main menu).
+
+Also verified in game (solo): the IL timer for a normal finish, restart, death and quit to menu.
+
+Still to check in game: co-op.
+
+`LCGoL.Overlay.SmokeTest` needs the game closed, because a fullscreen game holds the screen.
+
+A level loaded from its start has a game time of 0; a load after a death does not (seen: 38s). The IL
+timer relies on this to tell a restart from a death. A 17.822 load removed run showed 15.075 in game.
+
+Stopping takes effect at the game's next frame, so while the game is in the background the old hooks
+remain. A new launch then hooks on top, and the old overlay only passes calls through.
+
+On leaving the end screen the state is briefly `Other`. Harmless.
+
+Also verified in game (solo): run history across restarts, personal best comparison, invalid runs being
+excluded, and the spinning indicator at 60 FPS. Every run is recorded as Any%, because All Rewards
+cannot be told apart yet. Co-op is still untested.
+
+The full game splitter has been through a complete solo run in game (14 splits). A co-op run records only the
+signed in player; the partner's name is needed before co-op times go online.
+
+## Next
+
+1. More settings (issue #8) as they are needed.
+2. A settings window in the launcher.
+3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
+4. Sub-area splits (#13) and map popups (#2).
+5. Port what is still wanted from the old .NET Framework / LiveSplit version, which is on the
+   `livesplit-wip` branch.
+
+The smoke test's device reset failed twice in a row on 25 December 2026, then passed three times with
+no change to the overlay. The cause is unknown (it did not print the error code then, it does now).
+
+## Releases
+
+`.github/workflows/build.yml` builds every push. Pushing a `v*` tag also makes a GitHub release with
+the launcher and the overlay. The smoke test does not run there (no graphics card), so run
+`build.cmd` with the game closed before tagging.
+
+The owner's autosave pack for practice saves is outside the repository, in their Downloads folder
+(`LcGoLARC_*`, one `autosave.lcgolsave` per level). Saves live in `<Steam>\userdata\<id>\35150\remote`.
+
+## Recording level attempts (#9)
+
+Agreed with the owner:
+
+- Videos of level (IL) attempts, during full runs too; no full run videos yet. Audio is required.
+- 60 FPS; 1080p by default with 720p as a choice, or Auto by free space (50 GB or more: 1080p; 10 to
+  50 GB: 720p; less: no recording).
+- Keep the last 3 and the fastest 3 recorded attempts per level, in `Videos\LCGoL\ILs\<level>\Recent` and
+  `PBs`. Invalid runs never go in PBs. A video in both can be a hard link.
+- Folder limit of 30 GB or a quarter of free space, whichever is less; delete only our own files, Recent
+  before PBs. The folder must be choosable (another drive).
+- Longest recording by free space: 10 minutes under 50 GB, 20 up to 500 GB, 30 above.
+- The last picture of the Level Complete screen is held until it has been up 5 seconds.
+
+The recorder writes to `<folder>\.recording`, and on a finished level the file is moved into the library
+(`VideoLibrary`). Only files named as it names them are ever deleted. How the level turned out is sent
+when it finishes, ahead of the end of the video, so that quitting from the Level Complete screen still
+keeps it. Settings: `RecordVideos`, `VideoResolution` ("Auto", "1080p", "720p"), `VideoFolder`.
+
+Frame times are when the game hands a frame over, which is uneven even with VSync. Using them as they
+are showed as stutter in the video: `FramePacer` limits the average rate only, and `VideoTimeline` gives
+each frame the next place. Frames are read back only when an event query says the card has them, as OBS
+does; waiting instead cost the game 14 ms a frame. OBS's faster route (a texture shared on the card) is
+not used, as on a D3D9 game it means patching Direct3D.
+
+How it works: the overlay copies each presented frame (two frames late, so it never waits for the graphics
+card) into shared memory (`FrameChannel`). The 64-bit recorder encodes it with Media Foundation and takes
+the game's audio alone by process loopback. Its log is `%TEMP%\LCGoLOverlay\recorder.log`.
+
+Everything a recording needs (encoder, sound capture, the game's copy buffers) is created on the loading
+screen (`MessageKind.Prepare`), and the recorder encodes real frames as it starts, so that a level does
+not begin with first-time work. A restart with no loading screen still creates them at the start.
+
+Present is hooked from the game's own device and swap chain, not `EndScene`, which runs twice a frame.
+
+Loading The Summoning from the main menu, the game shows no frame for about 0.3 s just after the load ends,
+with recording off too (measured 27 December 2026), so it is not the recorder. Restarting from the Level
+Complete screen showed no such pause. The level timer is already running, so the pause counts.
+
+After a failure in recording (review of PR #18): only a video that was completed is filed; one failing does
+not end the recorder; the overlay checks that the recorder's process is alive before each level; and frames
+waiting to be sent are called off, not waited for, before their memory is released. A lost device (tabbing
+out) skips frames and keeps the video. Only the recorder's side of this has been made to fail in a test.
+
+The MP4 writer never pushes back, so what it is given waits uncompressed (500 MB a second at 1080p60).
+Three things keep that small: a pause in the game is filled as it happens and not in one go afterwards;
+silence is written when there is no sound, because pictures wait for the sound that goes with them; and
+pictures are left out while the encoder is over a second behind. Measured with the recorder's own code: a
+20 second pause peaked at 2.4 GB before and 210 MB after. A process that plays nothing still delivers
+(silent) sound.
+
+If the game is tabbed out of on the Level Complete screen, the recorder ends and files the video itself once
+the result has been up its 5 seconds, as the overlay cannot say so until the game is back.
+In the same way it discards an unfinished level that has gone on for longer than a video may be.

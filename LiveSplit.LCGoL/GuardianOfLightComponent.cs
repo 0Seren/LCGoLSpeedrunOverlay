@@ -19,13 +19,18 @@ internal sealed class GuardianOfLightComponent : LogicComponent
     private readonly GameWatcher _watcher = new();
     private readonly OverlayLauncher _overlay = new();
     private readonly RunPublisher _publisher;
-    private readonly SettingsPage _settings = new();
+    private readonly SharedSettings _shared = new();
+    private readonly SettingsPage _settings;
+    private readonly LevelTimesWindow _levelTimes;
     private readonly Timer _poll = new() { Interval = PollMilliseconds };
 
     public GuardianOfLightComponent(LiveSplitState state)
     {
         _timer = new TimerModel { CurrentState = state };
         _publisher = new RunPublisher(state);
+        _levelTimes = new LevelTimesWindow(() => _shared.Current.VideoFolder);
+        _settings = new SettingsPage(_shared, _levelTimes.Open);
+        ContextMenuControls = new Dictionary<string, Action> { ["Lara Croft: GoL - Level times and videos"] = _levelTimes.Open };
         state.OnStart += OnStart;
         _poll.Tick += OnPoll;
         _poll.Start();
@@ -43,7 +48,10 @@ internal sealed class GuardianOfLightComponent : LogicComponent
     {
         try
         {
-            Apply(_watcher.Update());
+            if (_shared.Refresh())
+                _settings.Fill();
+
+            Apply(_watcher.Update(startRuns: !_shared.Current.IlMode));
             _publisher.Update(_watcher.GameId);
             _overlay.Update(_settings.ShowOverlay ? _watcher.GameId : null);
             StopIfSettingsAreInvalid();
@@ -115,5 +123,6 @@ internal sealed class GuardianOfLightComponent : LogicComponent
         _publisher.Dispose();
         _watcher.Dispose();
         _settings.Dispose();
+        _levelTimes.Dispose();
     }
 }

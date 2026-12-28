@@ -34,6 +34,35 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Takes_up_changes_made_by_LiveSplit()
+    {
+        var store = Open();
+        var other = Open();
+        other.Change(other.Current with { IlMode = true, SplitsKey = "Ctrl+F2" });
+        await other.Completion;
+
+        Assert.False(store.Current.IlMode);
+        store.Refresh();
+        Assert.Equal(other.Current, store.Current);
+    }
+
+    [Fact]
+    public void Keeps_what_it_has_when_the_file_is_spoilt()
+    {
+        var errors = 0;
+        var path = Path.Combine(_directory, "settings.json");
+        File.WriteAllText(path, """{"ShowSplits":false}""");
+        var store = new SettingsStore(path, _ => errors++);
+
+        File.WriteAllText(path, "{oops");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5));
+        store.Refresh();
+
+        Assert.Equal(1, errors);
+        Assert.False(store.Current.ShowSplits);
+    }
+
+    [Fact]
     public async Task Remembers_changes()
     {
         var store = Open();

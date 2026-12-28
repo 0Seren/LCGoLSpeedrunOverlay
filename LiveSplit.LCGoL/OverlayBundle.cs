@@ -9,8 +9,7 @@ internal static class OverlayBundle
 {
     public const string LauncherName = "LCGoL.Launcher.exe";
 
-    private static readonly string Root = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LCGoLOverlay", "app");
+    private static readonly string Root = Path.Combine(DataFolder.FullPath, "app");
 
     /// <summary>
     /// Unpacks the app, unless that has been done, and returns its folder. Null if this DLL was built without it.

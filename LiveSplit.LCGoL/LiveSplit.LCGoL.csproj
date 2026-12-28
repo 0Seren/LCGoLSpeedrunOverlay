@@ -22,13 +22,20 @@
     <Compile Include="..\LCGoL.Core\Timing\FullRunStatus.cs" LinkBase="Core\Timing" />
     <Compile Include="..\LCGoL.Core\Display\RunView.cs" LinkBase="Core\Display" />
     <Compile Include="..\LCGoL.Core\Display\RunChannel.cs" LinkBase="Core\Display" />
-    <Compile Include="..\LCGoL.Core\Formatting\LevelNames.cs" LinkBase="Core\Formatting" />
+    <Compile Include="..\LCGoL.Core\Formatting\*.cs" LinkBase="Core\Formatting" />
+    <Compile Include="..\LCGoL.Core\Settings\OverlaySettings.cs" LinkBase="Core\Settings" />
+    <Compile Include="..\LCGoL.Core\Settings\Hotkey.cs" LinkBase="Core\Settings" />
+    <Compile Include="..\LCGoL.Core\Leaderboards\RunRecord.cs" LinkBase="Core\Leaderboards" />
+    <Compile Include="..\LCGoL.Core\Leaderboards\SheetCsv.cs" LinkBase="Core\Leaderboards" />
+    <Compile Include="..\LCGoL.Core\Leaderboards\SheetRow.cs" LinkBase="Core\Leaderboards" />
+    <Compile Include="..\LCGoL.Core\Recording\VideoFiles.cs" LinkBase="Core\Recording" />
   </ItemGroup>
 
   <ItemGroup>
     <Reference Include="LiveSplit.Core" HintPath="..\lib\LiveSplit\LiveSplit.Core.dll" Private="false" />
     <Reference Include="UpdateManager" HintPath="..\lib\LiveSplit\UpdateManager.dll" Private="false" />
     <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Web.Extensions" />
   </ItemGroup>
 
   <!-- build.ps1 sets OverlayFiles to the folder it published the rest to. Without it, as in Visual Studio,

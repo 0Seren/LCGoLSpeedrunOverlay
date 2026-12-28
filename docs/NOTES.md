@@ -33,7 +33,7 @@
 - The IL time and its PB are always visible left of Lara's portrait (`LevelTimePanel`); the run
   total ends the splits strip. The debug panel only shows raw game readings, so hiding it loses no
   timing.
-- Panels are hidden with F6 (IL time), F7 (splits) and F8 (debug), remembered in `settings.json`.
+- Panels are hidden with F6 (IL time), F7 (splits) and F8 (debug) unless other keys are chosen, remembered in `settings.json`.
   Hidden panels are still timed and saved. The spinning rectangle cannot be hidden.
 - Attempts do not count while the debug panel is shown, so it is off by default.
 - Splits are always shown while enabled, menus included. The main menu also lists the F keys.
@@ -100,6 +100,14 @@ Decisions (December 2026):
   `LiveSplit.AutoSplitters.xml`, after asking them and the game's moderators.
 - Steps: timing only; bundle and start the overlay; settings page; release and updates; the listing.
 
+- IL mode only stops new runs from starting, so pressing its key by mistake in a run costs nothing. It is one
+  setting for the overlay and LiveSplit. The strip says when it is on.
+- The settings are in `settings.json` for both; each looks for changes every half second (`SettingsStore`,
+  `SharedSettings`). Only "Show the overlay" is LiveSplit's, kept with the layout or splits.
+- Fatalis's autosplitter has no settings. It plays a sound and logs new bests of the in-game timer. Ours has
+  the level times window instead, from our own times, so without the overlay there is neither.
+- `VideoFiles.Find` matches a video to a run by level, time and date. A renamed video is not found.
+
 How LiveSplit 1.8.37 behaves (read in its source):
 - A game can be in the autosplitter list only once.
 - The list downloads a component DLL only if it is missing. Later versions come from the update XML the
@@ -145,8 +153,8 @@ signed in player; the partner's name is needed before co-op times go online.
 
 ## Next
 
-1. More settings (issue #8) as they are needed.
-2. A settings window in the launcher.
+1. The LiveSplit steps above.
+2. A settings window for people without LiveSplit.
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13) and map popups (#2).
 5. Port what is still wanted from the old .NET Framework / LiveSplit version, which is on the

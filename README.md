@@ -10,12 +10,13 @@ after starting the game. Press Enter in the launcher to stop the overlay.
 
 | Key | Shows, hides or changes |
 |---|---|
+| F5 | IL mode: full runs do not start, for practising Temple of Light. A run already under way goes on |
 | F6 | Level (IL) time and best, left of Lara's portrait |
 | F7 | Full run splits, along the bottom left |
 | F8 | Debug panel, bottom right. Attempts do not count while it is shown |
 | F9 | Recording: 1080p, 720p, off. Takes effect from the next level started |
 
-The main menu lists these keys and what is on.
+The main menu lists these keys and what is on. They can be changed in the settings.
 
 The spinning rectangle is green when the settings are legal for a run (VSync on at 60 Hz, debug panel
 hidden) and red when they are not.
@@ -31,13 +32,18 @@ with under 10 GB free. The longest video is 10 minutes with under 50 GB free, 20
 above that. The main menu says whether levels are being recorded. Tabbing out of the game does not end a
 video; its last picture is held until you are back.
 
-These go in `%LOCALAPPDATA%\LCGoLOverlay\settings.json`, read when the overlay starts:
+## Settings
+
+LiveSplit users have a settings page (see below). Otherwise edit `%LOCALAPPDATA%\LCGoLOverlay\settings.json`; a
+running overlay takes up changes at once:
 
 | Setting | Values |
 |---|---|
 | `RecordVideos` | `true` or `false` |
 | `VideoResolution` | `"Auto"` (720p with under 50 GB free), `"1080p"`, `"720p"` |
 | `VideoFolder` | A folder such as `"D:\\LCGoL"`; `null` for Videos |
+| `IlMode`, `ShowLevelTime`, `ShowSplits`, `ShowDebug` | `true` or `false` |
+| `IlModeKey`, `LevelTimeKey`, `SplitsKey`, `DebugKey`, `RecordingKey` | A key such as `"F6"`, `"NumPad5"` or `"Ctrl+Shift+K"`; `""` for none |
 | `LeaderboardUrl` | The address of a Google Sheet to use instead of the community's; `null` for that one |
 
 Times are saved in `%LOCALAPPDATA%\LCGoLOverlay`: levels in `runs.jsonl` and full runs in
@@ -94,6 +100,10 @@ rules of [Fatalis's autosplitter](https://github.com/fatalis/LiveSplit.LaraCroft
 2. In LiveSplit's splits editor, deactivate the autosplitter it offers, or runs are split twice.
 3. In the layout editor, add **Control > Lara Croft and the Guardian of Light**, and compare against Game Time.
 4. For the overlay, double-click the component and tick **Show the overlay in the game**. It is off by default.
+
+The same page has IL mode, the overlay's settings and the keys. **Level times and videos**, there or in LiveSplit's
+right-click menu, lists the level times the overlay has saved with their videos, says which bests are not on the
+leaderboard yet, and copies a time as a row of the sheet.
 
 The DLL carries the launcher, overlay and recorder, unpacks them to `%LOCALAPPDATA%\LCGoLOverlay\app` and runs
 the launcher without a window (`OverlayLauncher`). `RunPublisher` shares LiveSplit's run through `RunChannel`,

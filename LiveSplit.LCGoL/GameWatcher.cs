@@ -21,7 +21,8 @@ internal sealed class GameWatcher : IDisposable
     /// <summary>The latest values read from the game.</summary>
     public GameSnapshot Game { get; private set; }
 
-    public RunSignals Update()
+    /// <param name="startRuns">False in IL mode.</param>
+    public RunSignals Update(bool startRuns)
     {
         if (_process is { HasExited: true })
             Detach();
@@ -31,6 +32,7 @@ internal sealed class GameWatcher : IDisposable
 
         Game = _reader!.Read(Game);
         _tracker.Update(Game);
+        _rules.StartsRuns = startRuns;
         return _rules.Update(_tracker.State, Game);
     }
 

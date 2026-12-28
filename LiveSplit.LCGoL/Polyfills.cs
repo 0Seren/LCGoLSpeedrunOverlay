@@ -22,8 +22,24 @@ namespace System
     }
 }
 
+namespace System.Diagnostics.CodeAnalysis
+{
+    [AttributeUsage(AttributeTargets.Constructor)]
+    internal sealed class SetsRequiredMembersAttribute : Attribute;
+}
+
 namespace System.Runtime.CompilerServices
 {
     /// <summary>The compiler needs this for <c>init</c> properties.</summary>
     internal static class IsExternalInit;
+
+    // And these for "required".
+    [AttributeUsage(AttributeTargets.All, Inherited = false)]
+    internal sealed class RequiredMemberAttribute : Attribute;
+
+    [AttributeUsage(AttributeTargets.All, AllowMultiple = true, Inherited = false)]
+    internal sealed class CompilerFeatureRequiredAttribute(string featureName) : Attribute
+    {
+        public string FeatureName => featureName;
+    }
 }

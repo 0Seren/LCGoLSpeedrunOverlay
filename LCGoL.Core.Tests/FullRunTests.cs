@@ -80,6 +80,25 @@ public sealed class FullRunTests : IDisposable
     public void Starts_when_the_first_level_starts_counting() => Assert.Equal(FullRunEvent.Started, Start());
 
     [Fact]
+    public void IL_mode_starts_no_run_but_lets_one_under_way_go_on()
+    {
+        _rules.StartsRuns = false;
+        Assert.Equal(FullRunEvent.None, Start());
+        Assert.Equal(FullRunEvent.None, Complete(GameLevel.TempleOfLight, 100));
+
+        _rules.StartsRuns = true;
+        _clock.Advance(11);
+        Assert.Equal(FullRunEvent.Started, Start());
+
+        _rules.StartsRuns = false;
+        Assert.Equal(FullRunEvent.Split, Complete(GameLevel.TempleOfLight, 100));
+
+        // Restarting ends it, and the next one does not start.
+        Assert.Equal(FullRunEvent.Reset, Step(FirstLevelLoading, GameState.InLoadScreen));
+        Assert.Equal(FullRunEvent.None, Step(FirstLevel));
+    }
+
+    [Fact]
     public void Attaching_part_way_through_the_first_level_does_not_start()
     {
         Step(FirstLevel);

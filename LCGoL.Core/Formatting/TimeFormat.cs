@@ -20,15 +20,15 @@ public static class TimeFormat
         time = default;
         var parts = text.Split(':');
         if (parts.Length > 3
-            || !decimal.TryParse(parts[^1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var seconds))
+            || !decimal.TryParse(parts[parts.Length - 1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var seconds))
         {
             return false;
         }
 
         int minutes = 0;
-        foreach (var part in parts[..^1])
+        for (int i = 0; i < parts.Length - 1; i++)
         {
-            if (!int.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value > 9999)
+            if (!int.TryParse(parts[i], NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value > 9999)
                 return false;
 
             minutes = minutes * 60 + value;

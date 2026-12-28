@@ -18,6 +18,8 @@ namespace LCGoL.Overlay;
 /// <summary>Connects the game reader, the state tracker and the renderer to the game's frames.</summary>
 internal sealed class OverlayRuntime : IDeviceListener
 {
+    private static readonly TimeSpan SettingsRefreshInterval = TimeSpan.FromSeconds(0.5);
+
     private readonly GameReader _reader = new(new ProcessMemory());
     private readonly GameStateTracker _tracker = new();
     private readonly LevelTimer _timer = new(TimeProvider.System);
@@ -32,7 +34,9 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly NewBestSound _newBestSound;
     private readonly OverlayRenderer _renderer;
     private readonly SettingsStore _settings;
-    private readonly Hotkeys _hotkeys = new(Hotkeys.F6, Hotkeys.F7, Hotkeys.F8, Hotkeys.F9);
+    private readonly Timer _settingsRefresh;
+    private readonly Hotkeys _hotkeys = new();
+    private OverlaySettings? _applied;
     private readonly LevelRecording _recording = new();
     private readonly VideoRecorder _video = new();
     private Device9 _device;
@@ -66,10 +70,11 @@ internal sealed class OverlayRuntime : IDeviceListener
         _newBestSound = new NewBestSound(data);
         _settings = new SettingsStore(Path.Combine(data, "settings.json"),
             e => Log.Write($"Settings: {e.Message}"));
+        _settingsRefresh = new Timer(_ => _settings.Refresh(), null, SettingsRefreshInterval, SettingsRefreshInterval);
         _published.Refresh();
 
         _renderer = new(
-            new Optional(new SplitsPanel(CurrentRun), () => _settings.Current.ShowSplits),
+            new Optional(new SplitsPanel(CurrentRun, () => _settings.Current.IlMode), () => _settings.Current.ShowSplits),
             new Optional(new LevelTimePanel(_timer, _runs), () => _settings.Current.ShowLevelTime),
             new Optional(new StatusPanel(), () => _settings.Current.ShowDebug),
             new LeaderboardPanel(_results, _runs),
@@ -96,6 +101,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         _device = device;
         long started = Stopwatch.GetTimestamp();
         ApplyHotkeys();
+        ApplySettings();
 
         _game = _reader.Read(_game);
         if (_tracker.Update(_game))
@@ -139,23 +145,33 @@ internal sealed class OverlayRuntime : IDeviceListener
 
     private void ApplyHotkeys()
     {
-        int key = _hotkeys.Pressed();
         var current = _settings.Current;
-        var changed = key switch
+        var changed = _hotkeys.Pressed() switch
         {
-            Hotkeys.F6 => current with { ShowLevelTime = !current.ShowLevelTime },
-            Hotkeys.F7 => current with { ShowSplits = !current.ShowSplits },
-            Hotkeys.F8 => current with { ShowDebug = !current.ShowDebug },
-            Hotkeys.F9 => current.WithNextRecording(RecordingHeight()),
+            HotkeyAction.IlMode => current with { IlMode = !current.IlMode },
+            HotkeyAction.LevelTime => current with { ShowLevelTime = !current.ShowLevelTime },
+            HotkeyAction.Splits => current with { ShowSplits = !current.ShowSplits },
+            HotkeyAction.Debug => current with { ShowDebug = !current.ShowDebug },
+            HotkeyAction.Recording => current.WithNextRecording(RecordingHeight()),
             _ => current,
         };
 
-        if (changed == current)
+        if (changed != current)
+            _settings.Change(changed);
+    }
+
+    /// <summary>Takes up changes, whether made with a key here or in LiveSplit's settings.</summary>
+    private void ApplySettings()
+    {
+        var current = _settings.Current;
+        if (ReferenceEquals(current, _applied))
             return;
 
-        _settings.Change(changed);
+        _hotkeys.Bind(current);
+        _rules.StartsRuns = !current.IlMode;
         _recordingStatus = null; // The menu says what was chosen.
-        Log.Write($"Settings changed: {changed}");
+        Log.Write($"Settings{(_applied is null ? "" : " changed")}: {current}");
+        _applied = current;
     }
 
     private void UpdateRecording(LevelTimerEvent timerEvent, RunResult? finished)
@@ -327,6 +343,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         if (_testing)
             _video.End(keep: true, RecordingClock.Now);
 
+        _settingsRefresh.Dispose();
         _video.Dispose();
         _renderer.Dispose();
         DeviceHooks.Remove();

@@ -9,7 +9,7 @@ namespace LCGoL.Overlay.Rendering;
 /// Horizontal splits for a full game run: the splits around the one being played, then the total. Always
 /// shown, so before a run it lists what is coming and the times to beat.
 /// </summary>
-internal sealed class SplitsPanel(Func<RunView> currentRun) : IWidget
+internal sealed class SplitsPanel(Func<RunView> currentRun, Func<bool> ilMode) : IWidget
 {
     public void Draw(in Canvas canvas, GameState state, in GameSnapshot game)
     {
@@ -59,8 +59,16 @@ internal sealed class SplitsPanel(Func<RunView> currentRun) : IWidget
             canvas.Text(run.CurrentSplitTime.ToTimerString(), x, top + 2 * lineHeight, Colors.White);
     }
 
-    private static void DrawTotal(in Canvas canvas, RunView run, int x, int top, int lineHeight)
+    private void DrawTotal(in Canvas canvas, RunView run, int x, int top, int lineHeight)
     {
+        // Said here so that nobody sets off on a full run with it on.
+        if (run.Status == FullRunStatus.Idle && ilMode())
+        {
+            canvas.Text("Run", x, top, Colors.Grey);
+            canvas.Text("off (IL mode)", x, top + lineHeight, Colors.Yellow);
+            return;
+        }
+
         bool finished = run.Status == FullRunStatus.Finished;
         uint color = !run.IsValid ? Colors.Red : finished ? Colors.Green : Colors.White;
 

@@ -29,6 +29,9 @@ public sealed class RunRules(TimeProvider clock)
     private bool _wasLoading;
     private long? _lastSplit;
 
+    /// <summary>False in IL mode. Everything else goes on, so a run already under way can be finished.</summary>
+    public bool StartsRuns { get; set; } = true;
+
     /// <summary>Whether a new game is loading, or waiting for its timer to start.</summary>
     public static bool IsAtFirstLevelStart(in GameSnapshot game) =>
         game.AreaCode == FirstAreaCode && game.GameTime == TimeSpan.Zero;
@@ -45,7 +48,7 @@ public sealed class RunRules(TimeProvider clock)
             if (inFirstArea && game.GameTime == TimeSpan.Zero && previous.GameTime > TimeSpan.Zero)
                 signals |= RunSignals.Reset;
 
-            if (inFirstArea && game.GameTime > TimeSpan.Zero && previous.GameTime == TimeSpan.Zero)
+            if (StartsRuns && inFirstArea && game.GameTime > TimeSpan.Zero && previous.GameTime == TimeSpan.Zero)
                 signals |= RunSignals.Start;
 
             if (game.IsOnEndScreen && !previous.IsOnEndScreen

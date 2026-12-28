@@ -6,9 +6,7 @@ namespace LCGoL.Overlay.Platform;
 /// <summary>Where videos go and how to record them, from the settings and the room on the drive.</summary>
 internal static class Recordings
 {
-    public static string Folder(OverlaySettings settings) => settings.VideoFolder is { Length: > 0 } chosen
-        ? chosen
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "LCGoL");
+    public static string Folder(OverlaySettings settings) => VideoFiles.Root(settings.VideoFolder);
 
     /// <returns>Null if there is too little room.</returns>
     public static RecordingPlan? Plan(OverlaySettings settings)

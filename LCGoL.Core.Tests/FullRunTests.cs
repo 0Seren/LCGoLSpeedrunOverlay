@@ -1,3 +1,4 @@
+using LCGoL.Core.Display;
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
 using LCGoL.Core.Leaderboards;
@@ -49,6 +50,30 @@ public sealed class FullRunTests : IDisposable
         Step(playing);
         _clock.Advance(seconds);
         return Step(playing with { IsOnEndScreen = true }, GameState.InEndScreen);
+    }
+
+    [Fact]
+    public void The_view_shows_what_was_done_and_what_comes_next()
+    {
+        var history = FullRunRecorder.OpenHistory(Path.Combine(_directory, "view.jsonl"), e => Assert.Fail(e.Message));
+        var recorder = new FullRunRecorder(history, new Runner("me", "Name"), _clock);
+        var view = new FullRunView(_timer, recorder);
+
+        Assert.Equal(["Light", "Grounds", "Spider", "Summoning"], view.Current(1).Rows.Select(row => row.Name));
+
+        Start();
+        Complete(GameLevel.TempleOfLight, 100);
+        _clock.Advance(11);
+        Complete(GameLevel.SpiderTomb, 50); // Out of order.
+        _clock.Advance(11);
+        Complete(GameLevel.TempleGrounds, 50);
+
+        var run = view.Current(1);
+        Assert.Equal(["Spider", "Grounds", "Summoning", "Gate"], run.Rows.Select(row => row.Name));
+        Assert.Equal(2, run.Completed);
+        Assert.Equal(TimeSpan.FromSeconds(161), run.Rows[0].Time);
+        Assert.Null(run.Rows[2].Time);
+        Assert.Equal(_timer.Time, run.Time);
     }
 
     [Fact]

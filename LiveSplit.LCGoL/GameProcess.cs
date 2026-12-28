@@ -23,6 +23,8 @@ internal sealed unsafe class GameProcess : IMemoryReader, IDisposable
 
     public nint ModuleBase { get; }
 
+    public int Id => _process.Id;
+
     public bool HasExited => _process.HasExited;
 
     /// <summary>Finds the game. Returns null if it is not running, or is not ready to be read.</summary>

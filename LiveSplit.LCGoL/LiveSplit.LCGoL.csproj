@@ -19,10 +19,30 @@
     <Compile Include="..\LCGoL.Core\Game\*.cs" LinkBase="Core\Game" />
     <Compile Include="..\LCGoL.Core\Memory\*.cs" LinkBase="Core\Memory" />
     <Compile Include="..\LCGoL.Core\Timing\RunRules.cs" LinkBase="Core\Timing" />
+    <Compile Include="..\LCGoL.Core\Timing\FullRunStatus.cs" LinkBase="Core\Timing" />
+    <Compile Include="..\LCGoL.Core\Display\RunView.cs" LinkBase="Core\Display" />
+    <Compile Include="..\LCGoL.Core\Display\RunChannel.cs" LinkBase="Core\Display" />
+    <Compile Include="..\LCGoL.Core\Formatting\LevelNames.cs" LinkBase="Core\Formatting" />
   </ItemGroup>
 
   <ItemGroup>
     <Reference Include="LiveSplit.Core" HintPath="..\lib\LiveSplit\LiveSplit.Core.dll" Private="false" />
     <Reference Include="UpdateManager" HintPath="..\lib\LiveSplit\UpdateManager.dll" Private="false" />
+    <Reference Include="System.IO.Compression" />
   </ItemGroup>
+
+  <!-- build.ps1 sets OverlayFiles to the folder it published the rest to. Without it, as in Visual Studio,
+       the autosplitter times runs but has no overlay to start. -->
+  <Target Name="BundleOverlay" BeforeTargets="AssignTargetPaths" Condition="'$(OverlayFiles)' != ''">
+    <PropertyGroup>
+      <BundleFolder>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)bundle</BundleFolder>
+      <BundleZip>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)overlay.zip</BundleZip>
+    </PropertyGroup>
+    <Copy SourceFiles="$(OverlayFiles)\LCGoL.Launcher.exe;$(OverlayFiles)\LCGoL.Overlay.dll;$(OverlayFiles)\LCGoL.Recorder.exe"
+          DestinationFolder="$(BundleFolder)" />
+    <ZipDirectory SourceDirectory="$(BundleFolder)" DestinationFile="$(BundleZip)" Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(BundleZip)" LogicalName="overlay.zip" WithCulture="false" />
+    </ItemGroup>
+  </Target>
 </Project>

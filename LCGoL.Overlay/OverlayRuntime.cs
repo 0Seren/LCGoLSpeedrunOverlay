@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using LCGoL.Core.Display;
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
 using LCGoL.Core.Leaderboards;
@@ -26,6 +27,8 @@ internal sealed class OverlayRuntime : IDeviceListener
     private readonly RunRules _rules = new(TimeProvider.System);
     private readonly FullRunTimer _fullRun = new(TimeProvider.System);
     private readonly FullRunRecorder _fullRuns;
+    private readonly FullRunView _ownRun;
+    private readonly LiveSplitRun _liveSplit = new();
     private readonly NewBestSound _newBestSound;
     private readonly OverlayRenderer _renderer;
     private readonly SettingsStore _settings;
@@ -59,13 +62,14 @@ internal sealed class OverlayRuntime : IDeviceListener
             TimeProvider.System, Log.Write);
         _runs = new RunRecorder(levels, runner, TimeProvider.System, _published);
         _fullRuns = new FullRunRecorder(fullRuns, runner, TimeProvider.System);
+        _ownRun = new FullRunView(_fullRun, _fullRuns);
         _newBestSound = new NewBestSound(data);
         _settings = new SettingsStore(Path.Combine(data, "settings.json"),
             e => Log.Write($"Settings: {e.Message}"));
         _published.Refresh();
 
         _renderer = new(
-            new Optional(new SplitsPanel(_fullRun, _fullRuns), () => _settings.Current.ShowSplits),
+            new Optional(new SplitsPanel(CurrentRun), () => _settings.Current.ShowSplits),
             new Optional(new LevelTimePanel(_timer, _runs), () => _settings.Current.ShowLevelTime),
             new Optional(new StatusPanel(), () => _settings.Current.ShowDebug),
             new LeaderboardPanel(_results, _runs),
@@ -274,6 +278,19 @@ internal sealed class OverlayRuntime : IDeviceListener
         {
             return 720;
         }
+    }
+
+    /// <summary>
+    /// LiveSplit's run if it is there, so that there is one clock. Ours is timed and saved either way.
+    /// </summary>
+    private RunView CurrentRun()
+    {
+        if (_liveSplit.Current() is not { } run)
+            return _ownRun.Current(_game.PlayerCount);
+
+        // LiveSplit cannot know about the debug panel.
+        bool invalid = _fullRun is { Status: not FullRunStatus.Idle, IsValid: false };
+        return invalid && run.Status != FullRunStatus.Idle ? run with { IsValid = false } : run;
     }
 
     private void UpdateFullRun()

@@ -17,11 +17,15 @@ internal sealed class GuardianOfLightComponent : LogicComponent
 
     private readonly TimerModel _timer;
     private readonly GameWatcher _watcher = new();
+    private readonly OverlayLauncher _overlay = new();
+    private readonly RunPublisher _publisher;
+    private readonly SettingsPage _settings = new();
     private readonly Timer _poll = new() { Interval = PollMilliseconds };
 
     public GuardianOfLightComponent(LiveSplitState state)
     {
         _timer = new TimerModel { CurrentState = state };
+        _publisher = new RunPublisher(state);
         state.OnStart += OnStart;
         _poll.Tick += OnPoll;
         _poll.Start();
@@ -40,6 +44,8 @@ internal sealed class GuardianOfLightComponent : LogicComponent
         try
         {
             Apply(_watcher.Update());
+            _publisher.Update(_watcher.GameId);
+            _overlay.Update(_settings.ShowOverlay ? _watcher.GameId : null);
             StopIfSettingsAreInvalid();
         }
         catch (Exception exception)
@@ -95,18 +101,19 @@ internal sealed class GuardianOfLightComponent : LogicComponent
     {
     }
 
-    public override XmlNode GetSettings(XmlDocument document) => document.CreateElement("Settings");
+    public override XmlNode GetSettings(XmlDocument document) => _settings.ToXml(document);
 
-    public override void SetSettings(XmlNode settings)
-    {
-    }
+    public override void SetSettings(XmlNode settings) => _settings.ReadXml(settings);
 
-    public override Control? GetSettingsControl(LayoutMode mode) => null;
+    public override Control GetSettingsControl(LayoutMode mode) => _settings;
 
     public override void Dispose()
     {
         State.OnStart -= OnStart;
         _poll.Dispose();
+        _overlay.Dispose();
+        _publisher.Dispose();
         _watcher.Dispose();
+        _settings.Dispose();
     }
 }

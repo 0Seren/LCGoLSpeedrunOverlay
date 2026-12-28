@@ -15,6 +15,9 @@ internal sealed class GameWatcher : IDisposable
     private GameStateTracker _tracker = new();
     private RunRules _rules = new(TimeProvider.System);
 
+    /// <summary>The process ID of the running game, or null.</summary>
+    public int? GameId { get; private set; }
+
     /// <summary>The latest values read from the game.</summary>
     public GameSnapshot Game { get; private set; }
 
@@ -41,6 +44,8 @@ internal sealed class GameWatcher : IDisposable
         if (_process is null)
             return false;
 
+        GameId = _process.Id;
+
         // Nothing from an earlier game may look like a change in this one.
         Game = default;
         _reader = new GameReader(_process);
@@ -55,6 +60,7 @@ internal sealed class GameWatcher : IDisposable
         _process?.Dispose();
         _process = null;
         _reader = null;
+        GameId = null;
         Log.Write("The game has closed.");
     }
 

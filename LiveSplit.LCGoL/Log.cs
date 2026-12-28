@@ -6,17 +6,21 @@ internal static class Log
     private const long MaximumSize = 1024 * 1024;
 
     private static readonly string FilePath = Path.Combine(Path.GetTempPath(), "LCGoLOverlay", "livesplit.log");
+    private static readonly object Gate = new();
     private static string? _lastOnce;
 
     public static void Write(string message)
     {
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            if (new FileInfo(FilePath) is { Exists: true, Length: > MaximumSize })
-                File.Delete(FilePath);
+            lock (Gate)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+                if (new FileInfo(FilePath) is { Exists: true, Length: > MaximumSize })
+                    File.Delete(FilePath);
 
-            File.AppendAllText(FilePath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}");
+                File.AppendAllText(FilePath, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} {message}{Environment.NewLine}");
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

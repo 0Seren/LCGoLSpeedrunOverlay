@@ -92,6 +92,10 @@ Decisions (December 2026):
 - LiveSplit owns the timer for full runs, and the overlay will show LiveSplit's time and splits, so
   there is one clock. Without LiveSplit the overlay times the run itself. ILs are always our own timer.
 - The overlay is off by default for LiveSplit users: an update must not inject into anyone's game unasked.
+- The overlay still times and saves full runs itself while showing LiveSplit's, so `fullruns.jsonl` may differ
+  from LiveSplit by a few milliseconds (3 and 7 ms in the first real test).
+- The autosplitter closes the launcher's input to stop it, which also happens if LiveSplit crashes. Only one
+  launcher runs at a time (a mutex), because two would run two recorders.
 - People install it by hand until testing is done. Only then ask to replace Fatalis's entry in
   `LiveSplit.AutoSplitters.xml`, after asking them and the game's moderators.
 - Steps: timing only; bundle and start the overlay; settings page; release and updates; the listing.
@@ -108,7 +112,9 @@ How LiveSplit 1.8.37 behaves (read in its source):
   LiveSplit silently does not load it.
 - Checked with a scripted fake game against Fatalis's v1.4.1 release DLL (5 levels each, solo and co-op, with loads,
   deaths and a flickering end screen): splits agreed within 1 ms. Both poll every 15 ms, so both were
-  up to 42 ms from the fake game's own time. Not yet run against the real game.
+  up to 42 ms from the fake game's own time. Then checked in the real game, solo: starts, loads, splits and restarts.
+- The overlay from inside the DLL was checked end to end with LiveSplit's own code and a Direct3D test window
+  named lcgol.exe: it starts, shows LiveSplit's splits, and stops when unticked or when LiveSplit is killed.
 - Before step 4, `build.yml` must mark `-beta` tags as pre-releases, or the "latest" download is a beta.
 
 ## Status

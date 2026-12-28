@@ -48,7 +48,8 @@ Invoke-Dotnet test --project (Join-Path $PSScriptRoot 'LCGoL.Core.Tests')
 if (-not $recorderPublished) { Invoke-Dotnet publish $recorder -c Release -o $Output }
 Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Launcher') -c Release -o $Output @native
 Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Overlay') -c Release -o $Output @native
-Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LiveSplit.LCGoL') -c Release -o $Output
+# Last, because it carries the others inside it.
+Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LiveSplit.LCGoL') -c Release -o $Output "-p:OverlayFiles=$((Resolve-Path $Output).Path)"
 if ($SkipSmokeTest) {
     Write-Warning 'Smoke test skipped as asked.'
 } elseif (Get-Process lcgol -ErrorAction Ignore) {

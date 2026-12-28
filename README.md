@@ -87,12 +87,18 @@ owns the timer.
 
 ## LiveSplit autosplitter
 
-In development, and not in the releases yet. It starts, splits, pauses for loads and resets by the
+In development, and not in the releases yet. `LiveSplit.LCGoL.dll` starts, splits, pauses for loads and resets by the
 rules of [Fatalis's autosplitter](https://github.com/fatalis/LiveSplit.LaraCroftGoL). To try it:
 
 1. Run `build.cmd`, close LiveSplit, and copy `bin\LiveSplit.LCGoL.dll` to LiveSplit's `Components` folder.
 2. In LiveSplit's splits editor, deactivate the autosplitter it offers, or runs are split twice.
 3. In the layout editor, add **Control > Lara Croft and the Guardian of Light**, and compare against Game Time.
+4. For the overlay, double-click the component and tick **Show the overlay in the game**. It is off by default.
+
+The DLL carries the launcher, overlay and recorder, unpacks them to `%LOCALAPPDATA%\LCGoLOverlay\app` and runs
+the launcher without a window (`OverlayLauncher`). `RunPublisher` shares LiveSplit's run through `RunChannel`,
+and the overlay shows it in place of its own timer for as long as LiveSplit is there. That also works with an
+overlay started from `LCGoL.Launcher.exe`. Level times are always the overlay's own.
 
 Its log is `%TEMP%\LCGoLOverlay\livesplit.log`.
 

@@ -1,6 +1,10 @@
 using System.Diagnostics;
 using LCGoL.Launcher;
 
+// Started by another program, such as the LiveSplit autosplitter: nobody sees this window, and that program
+// closes our input, or ends, when the overlay is to stop.
+bool unattended = Console.IsInputRedirected;
+
 // A double-clicked console window closes on exit, which would hide what went wrong.
 AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 {
@@ -14,6 +18,15 @@ var logPath = Path.Combine(workDirectory, "overlay.log");
 Housekeeping.RemoveOldCopies(workDirectory);
 Housekeeping.RotateLog(logPath);
 
+// Two launchers would run two recorders for one game. One that is still stopping needs a few seconds.
+using var onlyOne = new Mutex(false, "LCGoLOverlayLauncher");
+if (!TryTake(onlyOne, unattended ? TimeSpan.FromSeconds(15) : TimeSpan.Zero))
+{
+    Console.Error.WriteLine("The overlay is already running, from LiveSplit or another launcher window.");
+    WaitForEnter();
+    return 1;
+}
+
 var builtDll = Path.Combine(AppContext.BaseDirectory, OverlayInjector.DllName);
 if (!File.Exists(builtDll))
 {
@@ -24,8 +37,14 @@ if (!File.Exists(builtDll))
 
 Console.WriteLine("Waiting for lcgol.exe...");
 Process? game;
+var enter = unattended ? Task.Run(Console.ReadLine) : null;
 while ((game = Process.GetProcessesByName("lcgol").FirstOrDefault()) is null || game.MainWindowHandle == 0)
+{
+    if (enter is { IsCompleted: true })
+        return 0;
+
     Thread.Sleep(250);
+}
 
 var recorderLogPath = Path.Combine(workDirectory, "recorder.log");
 Housekeeping.RotateLog(recorderLogPath);
@@ -37,7 +56,7 @@ var injector = new OverlayInjector(game, workDirectory);
 bool started = injector.Start(builtDll);
 Console.WriteLine(started ? "Overlay started. Press Enter to stop it." : "The overlay failed to start, see the log below.");
 
-var enter = Task.Run(Console.ReadLine);
+enter ??= Task.Run(Console.ReadLine);
 while (!enter.IsCompleted && !game.HasExited)
 {
     recorderLog.PrintNewLines();
@@ -58,6 +77,11 @@ log.PrintNewLines();
 // If the game has gone, so can the copy it was using.
 Housekeeping.RemoveOldCopies(workDirectory);
 
+// This window may stay open long after, which must not keep the next launcher from starting.
+onlyOne.ReleaseMutex();
+if (unattended)
+    return started ? 0 : 1;
+
 // Keep the window, and the log in it, until the user has read it. If the game exited, the first
 // ReadLine is still waiting, so wait on that one instead of starting a second.
 if (enter.IsCompleted)
@@ -71,6 +95,18 @@ else
 }
 
 return started ? 0 : 1;
+
+static bool TryTake(Mutex mutex, TimeSpan patience)
+{
+    try
+    {
+        return mutex.WaitOne(patience);
+    }
+    catch (AbandonedMutexException)
+    {
+        return true; // The last launcher was closed by force. It is ours now.
+    }
+}
 
 static void WaitForEnter()
 {

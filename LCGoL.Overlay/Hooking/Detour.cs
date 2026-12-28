@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 
+using LCGoL.Overlay.Diagnostics;
 using LCGoL.Overlay.Interop;
 
 namespace LCGoL.Overlay.Hooking;
@@ -87,6 +88,11 @@ internal sealed unsafe class Detour
 
     /// <summary>Whether a function starts the way a hook does: a jump of any kind, or a push and return.</summary>
     public static bool IsHooked(nint function) => *(byte*)function is 0xE9 or 0xEB or 0xFF or 0x68;
+
+    /// <summary>Whose code a hooked function goes to, as far as that can be told.</summary>
+    public static string Destination(nint function) => *(byte*)function == 0xE9
+        ? CodeAddress.Describe(function + JumpLength + *(int*)(function + 1)) ?? "code that is in no file"
+        : "unknown";
 
     /// <summary>Whether the function still starts with our jump.</summary>
     public bool IsInPlace => _patched != 0 && *(long*)Target == _patched;

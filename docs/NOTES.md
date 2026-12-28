@@ -134,6 +134,21 @@ How LiveSplit 1.8.37 behaves (read in its source):
   "-" as such. The owner wants the LiveSplit integration to be version 2, so it starts at v2.0.0-beta.1.
   LiveSplit compares four numbers: v1.2.3-beta.4 is 1.2.3.4 and v1.2.3 is 1.2.3.1000 (`build.ps1 -Tag`).
 
+### The screen freezing on alt-tab while streaming (28 December 2026, cause not known)
+Twice the owner tabbed out of the game while streaming with OBS and the screen froze until the PC was restarted: once
+in a level being recorded, once in the main menu. What the logs showed:
+- The first froze in the device reset on tabbing back in (18:30:01). OBS and Steam had both logged their part of it,
+  2 ms apart; the reset never returned to us. The second has no such line, so it is not known where it froze.
+- Windows went on: Discord wrote files 90 s later. No driver error, watchdog report or dump, which a graphics card that
+  stops answering leaves. So it looks like programs waiting for each other, but that is not proven.
+- In common: OBS streaming (five NVENC encoders with Enhanced Broadcasting) with Game Capture, Steam's overlay and ours,
+  hardware GPU scheduling on. Tabbing out while streaming also worked twice. Never tried: streaming without our overlay.
+
+Since then: each step of a reset is logged as it is taken; `RenderWatch` logs whose code the render thread is in when a
+reset takes over 5 s, and closes the game after 30 s to give the screen back; and our video memory is released as soon as
+showing a frame fails, not in the reset. `LCGoL.Overlay.SmokeTest <dll> --stuck` tries it with a reset that hangs.
+It has not been tried on a real freeze. If the whole graphics system is stuck, closing the game may not help.
+
 ## Status
 
 Verified in game: injection, hooks, VSync check, 60 FPS, alt-tab, game exit, the status panel, and the

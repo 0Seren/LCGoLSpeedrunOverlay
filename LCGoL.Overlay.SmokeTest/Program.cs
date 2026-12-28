@@ -1,4 +1,6 @@
 // Usage: LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> [screenshot.png] [--recorder <LCGoL.Recorder.exe>]
+//        LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> --stuck
+//        The second hangs in a reset. The overlay must end the program after half a minute, and say why in its log.
 // Checks that the hooks install, draw, survive a device reset, stop and start again.
 using System.Diagnostics;
 using LCGoL.Overlay.SmokeTest;
@@ -49,6 +51,29 @@ for (int round = 1; round <= 2; round++)
     device.RunFrames(TimeSpan.FromMilliseconds(200));
     Check($"round {round}: stops drawing", !Drawn());
 }
+
+// Tabbing out, as far as it can be done without a full screen game: showing a frame fails until the next reset.
+FakeDriver.Install(device);
+Check("tabbed out: starts", overlay.Start());
+device.RunFrames(TimeSpan.FromMilliseconds(500));
+Check("tabbed out: draws before", Drawn());
+
+if (args.Contains("--stuck"))
+{
+    FakeDriver.ResetIsStuck = true;
+    device.Reset();
+    return 1; // Not reached.
+}
+
+FakeDriver.ScreenIsLost = true;
+device.RunFrames(TimeSpan.FromMilliseconds(500));
+Check("tabbed out: does not draw", !Drawn());
+FakeDriver.ScreenIsLost = false;
+Check("tabbed out: device resets", device.Reset());
+device.RunFrames(TimeSpan.FromMilliseconds(200));
+Check("tabbed out: draws again", Drawn());
+overlay.Stop();
+device.RunFrames(TimeSpan.FromMilliseconds(200));
 
 // Recording, through the real hooks and recorder.
 int option = Array.IndexOf(args, "--recorder");

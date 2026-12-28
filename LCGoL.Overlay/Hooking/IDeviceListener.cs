@@ -10,8 +10,17 @@ internal interface IDeviceListener
     /// <summary>A finished frame is about to be shown.</summary>
     void OnPresent();
 
+    /// <summary>
+    /// The game has lost the screen, as when it is tabbed out of. Nothing can be drawn until it has reset the device.
+    /// May be called more than once.
+    /// </summary>
+    void OnDeviceLost();
+
     /// <summary>Everything held in video memory must be released here, or the reset fails.</summary>
     void OnBeforeReset();
+
+    /// <summary>The device has been reset and can be drawn on again.</summary>
+    void OnAfterReset();
 
     void OnError(Exception error);
 }

@@ -49,6 +49,9 @@ internal sealed unsafe partial class TestDevice : IDisposable
         _device = device;
     }
 
+    /// <summary>The address of one of the device's functions.</summary>
+    public nint Function(int slot) => Method(_device, slot);
+
     public void RunFrames(TimeSpan duration)
     {
         var elapsed = Stopwatch.StartNew();

@@ -18,6 +18,7 @@ internal static unsafe partial class DeviceHooks
     private static Detour? _swapChainPresent;
     private static bool _seenDevice;
     private static bool _resetChanged;
+    private static RenderWatch? _watch;
     private static nint _deviceReset; // The Reset the game's device had when we last looked.
 
     [ThreadStatic]
@@ -35,6 +36,8 @@ internal static unsafe partial class DeviceHooks
         // The listener must be in place before the first hooked call can arrive, and Reset must be hooked before
         // anything is drawn: a reset fails unless we have released our video memory first.
         _listener = listener;
+        _watch?.Dispose();
+        _watch = new RenderWatch();
         HookReset(reset);
         Hook(ref _endScene, endScene, (nint)(delegate* unmanaged[Stdcall]<nint, int>)&EndSceneHook);
         Log.Write("Hooks installed.");
@@ -66,6 +69,8 @@ internal static unsafe partial class DeviceHooks
     public static void Remove()
     {
         _listener = null;
+        _watch?.Dispose();
+        _watch = null;
         bool restored = (_endScene?.Disable() ?? true) & (_reset?.Disable() ?? true)
                         & (_devicePresent?.Disable() ?? true) & (_swapChainPresent?.Disable() ?? true);
         Log.Write(restored ? "Hooks removed." : "Hooks disabled, but left in place because another hook sits on top.");
@@ -79,6 +84,7 @@ internal static unsafe partial class DeviceHooks
         {
             if (listener is not null)
             {
+                _watch?.Frame();
                 if (!_seenDevice)
                 {
                     _seenDevice = true;
@@ -154,7 +160,8 @@ internal static unsafe partial class DeviceHooks
         }
         else if (Detour.IsHooked(_reset.Target))
         {
-            Log.Write("Another program has hooked Reset on top of ours. That is fine if it passes calls on.");
+            Log.Write($"Another program has hooked Reset on top of ours: {Detour.Destination(_reset.Target)}. " +
+                      "That is fine if it passes calls on.");
         }
         else
         {
@@ -192,8 +199,8 @@ internal static unsafe partial class DeviceHooks
         Presenting();
         try
         {
-            return ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)_devicePresent!.Trampoline)(
-                device, source, destination, window, region);
+            return Presented(((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)_devicePresent!.Trampoline)(
+                device, source, destination, window, region));
         }
         finally
         {
@@ -208,8 +215,8 @@ internal static unsafe partial class DeviceHooks
         Presenting();
         try
         {
-            return ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, uint, int>)_swapChainPresent!.Trampoline)(
-                swapChain, source, destination, window, region, flags);
+            return Presented(((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, uint, int>)_swapChainPresent!.Trampoline)(
+                swapChain, source, destination, window, region, flags));
         }
         finally
         {
@@ -233,10 +240,36 @@ internal static unsafe partial class DeviceHooks
         }
     }
 
+    /// <summary>Showing a frame is where the game learns that it has lost the screen, and so do we.</summary>
+    private static int Presented(int result)
+    {
+        var listener = _listener;
+        try
+        {
+            if (Direct3DException.IsLost(result))
+                listener?.OnDeviceLost();
+        }
+        catch (Exception e)
+        {
+            listener?.OnError(e);
+        }
+
+        return result;
+    }
+
+    // Each step is logged as it is taken. If the screen freezes, the log is all that is left to say how far it came.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int ResetHook(nint device, nint presentParameters)
     {
+        // A removed overlay that is still passing calls through stays quiet.
         var listener = _listener;
+        var watch = _watch;
+        if (listener is not null)
+        {
+            watch?.InReset("in our own code");
+            Log.Write($"Reset to {Describe((uint*)presentParameters)}.");
+        }
+
         try
         {
             listener?.OnBeforeReset();
@@ -246,12 +279,33 @@ internal static unsafe partial class DeviceHooks
             listener?.OnError(e);
         }
 
+        if (listener is not null)
+        {
+            Log.Write("Reset: our part is done, passing it on.");
+            watch?.InReset("after our part was done");
+        }
+
         // The game gets the real result: it retries a reset that fails while it is in the background.
         int hr = ((delegate* unmanaged[Stdcall]<nint, nint, int>)_reset!.Trampoline)(device, presentParameters);
-        // A removed overlay that is still passing calls through stays quiet.
-        if (listener is not null)
-            Log.Write($"Reset returned 0x{hr:X8}.");
+        if (listener is null)
+            return hr;
+
+        watch?.ResetDone();
+        Log.Write($"Reset returned 0x{hr:X8}.");
+        try
+        {
+            if (hr >= 0)
+                listener.OnAfterReset();
+        }
+        catch (Exception e)
+        {
+            listener.OnError(e);
+        }
 
         return hr;
     }
+
+    // D3DPRESENT_PARAMETERS is 14 32-bit fields.
+    private static string Describe(uint* parameters) => parameters == null ? "nothing"
+        : $"{parameters[0]}x{parameters[1]}, {(parameters[8] != 0 ? "windowed" : $"full screen at {parameters[12]} Hz")}, interval {parameters[13]}";
 }

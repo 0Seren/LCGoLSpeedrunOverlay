@@ -5,4 +5,5 @@
   <Project Path="LCGoL.Overlay.SmokeTest/LCGoL.Overlay.SmokeTest.csproj" />
   <Project Path="LCGoL.Overlay/LCGoL.Overlay.csproj" />
   <Project Path="LCGoL.Recorder/LCGoL.Recorder.csproj" />
+  <Project Path="LiveSplit.LCGoL/LiveSplit.LCGoL.csproj" />
 </Solution>

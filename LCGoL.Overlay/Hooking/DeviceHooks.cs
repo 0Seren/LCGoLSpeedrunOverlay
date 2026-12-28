@@ -16,7 +16,9 @@ internal static unsafe partial class DeviceHooks
     private static Detour? _reset;
     private static Detour? _devicePresent;
     private static Detour? _swapChainPresent;
-    private static bool _presentHooked;
+    private static bool _seenDevice;
+    private static bool _resetChanged;
+    private static nint _deviceReset; // The Reset the game's device had when we last looked.
 
     [ThreadStatic]
     private static int _presenting; // One Present may call the other; a frame must be seen once.
@@ -25,17 +27,36 @@ internal static unsafe partial class DeviceHooks
     public static void Install(IDeviceListener listener)
     {
         var (endScene, reset) = FindFunctions();
-        _endScene = new Detour(endScene);
-        _reset = new Detour(reset);
         // Present is hooked later, from the game's device, and again after every install.
         _devicePresent = _swapChainPresent = null;
-        _presentHooked = false;
+        _seenDevice = _resetChanged = false;
+        _deviceReset = 0;
 
-        // The listener must be in place before the first hooked call can arrive.
+        // The listener must be in place before the first hooked call can arrive, and Reset must be hooked before
+        // anything is drawn: a reset fails unless we have released our video memory first.
         _listener = listener;
-        _endScene.Enable((nint)(delegate* unmanaged[Stdcall]<nint, int>)&EndSceneHook);
-        _reset.Enable((nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&ResetHook);
+        HookReset(reset);
+        Hook(ref _endScene, endScene, (nint)(delegate* unmanaged[Stdcall]<nint, int>)&EndSceneHook);
         Log.Write("Hooks installed.");
+    }
+
+    private static void HookReset(nint function) => HookReset(ref _reset, function);
+
+    private static void HookReset(ref Detour? hook, nint function) =>
+        Hook(ref hook, function, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&ResetHook);
+
+    /// <exception cref="InvalidOperationException">The function could not be hooked.</exception>
+    private static void Hook(ref Detour? hook, nint function, nint replacement)
+    {
+        // Another program may be hooking the same function right now. If so, start again on top of its hook.
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            hook = new Detour(function);
+            if (hook.Enable(replacement))
+                return;
+        }
+
+        throw new InvalidOperationException($"The function at 0x{function:X8} could not be hooked.");
     }
 
     /// <summary>
@@ -56,10 +77,18 @@ internal static unsafe partial class DeviceHooks
         var listener = _listener;
         try
         {
-            if (!_presentHooked && listener is not null)
-                HookPresent(new Device9(device));
+            if (listener is not null)
+            {
+                if (!_seenDevice)
+                {
+                    _seenDevice = true;
+                    HookPresent(new Device9(device));
+                }
 
-            listener?.OnEndScene(new Device9(device));
+                FollowReset(new Device9(device));
+                WatchReset();
+                listener.OnEndScene(new Device9(device));
+            }
         }
         catch (Exception e)
         {
@@ -70,21 +99,86 @@ internal static unsafe partial class DeviceHooks
         return ((delegate* unmanaged[Stdcall]<nint, int>)_endScene!.Trampoline)(device);
     }
 
+    /// <summary>
+    /// Makes sure that the function we hooked is the one the game's own device uses. That can change: the first time
+    /// a program runs, Windows gives its device a Reset from apphelp.dll, and takes it away after the first frame.
+    /// </summary>
+    private static void FollowReset(Device9 device)
+    {
+        nint reset = Com.Method(device.Pointer, (int)Slot.Reset);
+        if (reset == _deviceReset)
+            return;
+
+        _deviceReset = reset;
+        if (reset == _reset!.Target)
+            return;
+
+        // It may be another program's wrapper round the function we hooked. Our hook works then, so it is only
+        // given up once the other one is in place.
+        Log.Write($"The game's device has another Reset, 0x{reset:X8} and not 0x{_reset.Target:X8}. Hooking that one.");
+        Detour? moved = null;
+        try
+        {
+            HookReset(ref moved, reset);
+        }
+        catch (InvalidOperationException e)
+        {
+            Log.Write($"Keeping the first Reset hook: {e.Message}");
+            return;
+        }
+
+        if (_reset.Disable())
+        {
+            _reset = moved;
+            return;
+        }
+
+        // With both in place, the hook would call itself for ever.
+        moved!.Disable();
+        Log.Write("Keeping the first Reset hook, because another hook sits on top of it.");
+    }
+
+    /// <summary>
+    /// Notices another program changing Reset after us, without which a failing reset could not be explained. If our
+    /// hook is gone, it is put in again.
+    /// </summary>
+    private static void WatchReset()
+    {
+        if (_resetChanged || _reset!.IsInPlace)
+            return;
+
+        _resetChanged = true;
+        if (_reset.Reinstate())
+        {
+            Log.Write("Another program had removed our Reset hook. It is back.");
+        }
+        else if (Detour.IsHooked(_reset.Target))
+        {
+            Log.Write("Another program has hooked Reset on top of ours. That is fine if it passes calls on.");
+        }
+        else
+        {
+            // One that was there before us took its hook away, and ours with it.
+            HookReset(_reset.Target);
+            Log.Write("Another program had removed its Reset hook and ours. Ours is back.");
+        }
+    }
+
     // The addresses come from the game's own device: the throwaway one has no swap chain.
     private static void HookPresent(Device9 device)
     {
-        _presentHooked = true;
         try
         {
             if (!device.TryGetSwapChain(out nint swapChain))
                 throw new InvalidOperationException("GetSwapChain failed");
 
-            _devicePresent = new Detour(Com.Method(device.Pointer, (int)Slot.Present));
-            _swapChainPresent = new Detour(Com.Method(swapChain, 3));
+            nint swapChainPresent = Com.Method(swapChain, 3);
             Com.Release(swapChain);
 
-            _devicePresent.Enable((nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)&DevicePresentHook);
-            _swapChainPresent.Enable((nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, uint, int>)&SwapChainPresentHook);
+            Hook(ref _devicePresent, Com.Method(device.Pointer, (int)Slot.Present),
+                (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)&DevicePresentHook);
+            Hook(ref _swapChainPresent, swapChainPresent,
+                (nint)(delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, uint, int>)&SwapChainPresentHook);
         }
         catch (Exception e)
         {

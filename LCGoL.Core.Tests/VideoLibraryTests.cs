@@ -41,6 +41,45 @@ public sealed class VideoLibraryTests : IDisposable
     }
 
     [Fact]
+    public void FindsTheVideoOfAnAttempt()
+    {
+        Keep(10);
+        Keep(10); // The same time again, a minute later.
+        Keep(20, valid: false);
+        var start = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+        string? Find(int seconds, int finishedAt, bool coop = false) => VideoFiles.Find(_root, GameLevel.SpiderTomb, coop,
+            TimeSpan.FromSeconds(seconds), start.AddSeconds(finishedAt));
+
+        var date = start.AddMinutes(1).ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss");
+        Assert.Equal($"0m10.000s {date}.mp4", Path.GetFileName(Find(10, 55)));
+        Assert.NotEqual(Find(10, -5), Find(10, 55));
+        Assert.EndsWith(" invalid.mp4", Find(20, 115));
+        Assert.Null(Find(30, 0));
+        Assert.Null(Find(10, 0, coop: true));
+        Assert.Null(Find(10, 3 * 24 * 60 * 60));
+    }
+
+    [Fact]
+    public void ReadsEachFolderOnceForManyAttempts()
+    {
+        Keep(10);
+        Keep(20);
+        var listed = new Dictionary<string, string[]>();
+        string? Find(int seconds) => VideoFiles.Find(_root, GameLevel.SpiderTomb, coop: false,
+            TimeSpan.FromSeconds(seconds), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), listed);
+
+        var first = Find(10);
+        Assert.NotNull(first);
+        Assert.Equal(2, listed.Count);
+
+        // What was listed is used as it is, even for a file that has gone since.
+        File.Delete(Find(20)!);
+        Assert.NotNull(Find(20));
+        Assert.Equal(first, Find(10));
+    }
+
+    [Fact]
     public void KeepsInvalidRunsOutOfTheBest()
     {
         Keep(10, valid: false);

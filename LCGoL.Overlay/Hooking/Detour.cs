@@ -13,16 +13,19 @@ internal sealed unsafe class Detour
     private const int JumpLength = 5;
     private const int TrampolineSize = 32;
 
-    private readonly nint _target;
-    private long _original;
+    private readonly long _original;
     private long _patched;
+
+    /// <summary>The function that is hooked.</summary>
+    public nint Target { get; }
 
     /// <summary>Call this to run the function as it was before the hook.</summary>
     public nint Trampoline { get; }
 
     public Detour(nint target)
     {
-        _target = target;
+        Target = target;
+        _original = *(long*)target;
         var head = new ReadOnlySpan<byte>((void*)target, 16);
 
         Trampoline = Native.VirtualAlloc(0, TrampolineSize, Native.MemCommitReserve, Native.PageExecuteReadWrite);
@@ -67,27 +70,42 @@ internal sealed unsafe class Detour
         _ => 0,
     };
 
-    public void Enable(nint replacement)
+    /// <returns>
+    /// False if the function is no longer as it was when this was created, because another program has hooked it
+    /// since. The trampoline would go round that hook, so start again with a new detour.
+    /// </returns>
+    public bool Enable(nint replacement)
     {
-        _original = *(long*)_target;
         long patched = _original;
-        WriteJump(new Span<byte>(&patched, JumpLength), _target, replacement);
+        WriteJump(new Span<byte>(&patched, JumpLength), Target, replacement);
+        if (!Swap(_original, patched))
+            return false;
+
         _patched = patched;
-        Swap(_original, _patched);
+        return true;
     }
+
+    /// <summary>Whether a function starts the way a hook does: a jump of any kind, or a push and return.</summary>
+    public static bool IsHooked(nint function) => *(byte*)function is 0xE9 or 0xEB or 0xFF or 0x68;
+
+    /// <summary>Whether the function still starts with our jump.</summary>
+    public bool IsInPlace => _patched != 0 && *(long*)Target == _patched;
+
+    /// <summary>Hooks again if something has put back the original function. False if it is otherwise.</summary>
+    public bool Reinstate() => _patched != 0 && Swap(_original, _patched);
 
     /// <summary>Restores the original bytes, unless something else has hooked over ours since.</summary>
     public bool Disable() => _patched == 0 || Swap(_patched, _original);
 
     private bool Swap(long expected, long value)
     {
-        if (!Native.VirtualProtect(_target, sizeof(long), Native.PageExecuteReadWrite, out uint old))
+        if (!Native.VirtualProtect(Target, sizeof(long), Native.PageExecuteReadWrite, out uint old))
             return false;
 
         // One 8 byte exchange, so a thread never sees a half written jump.
-        bool swapped = Interlocked.CompareExchange(ref *(long*)_target, value, expected) == expected;
-        Native.VirtualProtect(_target, sizeof(long), old, out _);
-        Native.FlushInstructionCache(Native.GetCurrentProcess(), _target, sizeof(long));
+        bool swapped = Interlocked.CompareExchange(ref *(long*)Target, value, expected) == expected;
+        Native.VirtualProtect(Target, sizeof(long), old, out _);
+        Native.FlushInstructionCache(Native.GetCurrentProcess(), Target, sizeof(long));
         return swapped;
     }
 

@@ -2,13 +2,6 @@ using LCGoL.Core.Game;
 
 namespace LCGoL.Core.Timing;
 
-public enum FullRunStatus
-{
-    Idle,
-    Running,
-    Finished,
-}
-
 /// <param name="Level">The level that was completed.</param>
 /// <param name="Time">Load removed time from the start of the run.</param>
 public readonly record struct Split(GameLevel Level, TimeSpan Time);

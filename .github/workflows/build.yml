@@ -3,7 +3,7 @@ name: Build
 
 on:
   push:
-    branches: [main, standalone]
+    branches: [main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -20,18 +20,29 @@ jobs:
 
       - name: Test and build
         shell: pwsh
-        run: ./build.ps1 -Output out -SkipSmokeTest
+        env:
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: ./build.ps1 -Output out -SkipSmokeTest -Tag "$env:TAG"
 
       - name: Gather the files people need
         shell: pwsh
         run: |
           New-Item -ItemType Directory package | Out-Null
           Copy-Item out/LCGoL.Launcher.exe, out/LCGoL.Overlay.dll, out/LCGoL.Recorder.exe, LICENSE package
+          New-Item -ItemType Directory livesplit | Out-Null
+          Copy-Item out/LiveSplit.LCGoL.dll livesplit
+          if ($env:GITHUB_REF_TYPE -eq 'tag') { Copy-Item out/update.LiveSplit.LCGoL.xml livesplit }
 
       - uses: actions/upload-artifact@v7
         with:
           name: LCGoLSpeedrunOverlay
           path: package
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LiveSplit
+          path: livesplit
           if-no-files-found: error
 
   release:
@@ -46,6 +57,13 @@ jobs:
           name: LCGoLSpeedrunOverlay
           path: package
 
+      - uses: actions/download-artifact@v8
+        with:
+          name: LiveSplit
+          path: livesplit
+
+      # LiveSplit updates people from the latest release, which a pre-release never is. The names of its two
+      # files must stay the same, because installed autosplitters look for them.
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,4 +73,5 @@ jobs:
           cd package
           zip -r "../LCGoLSpeedrunOverlay-$TAG.zip" .
           cd ..
-          gh release create "$TAG" "LCGoLSpeedrunOverlay-$TAG.zip" --title "$TAG" --generate-notes
+          case "$TAG" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$TAG" "LCGoLSpeedrunOverlay-$TAG.zip" livesplit/* --title "$TAG" --generate-notes "$kind"

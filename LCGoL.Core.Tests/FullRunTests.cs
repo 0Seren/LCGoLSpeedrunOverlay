@@ -1,3 +1,4 @@
+using LCGoL.Core.Display;
 using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
 using LCGoL.Core.Leaderboards;
@@ -33,7 +34,7 @@ public sealed class FullRunTests : IDisposable
     public void Dispose() => Directory.Delete(_directory, true);
 
     private FullRunEvent Step(GameSnapshot game, GameState state = GameState.InLevel) =>
-        _timer.Update(_rules.Update(state, game), game);
+        _timer.Update(_rules.Update(state == GameState.InLoadScreen, game), game);
 
     private FullRunEvent Start()
     {
@@ -52,7 +53,50 @@ public sealed class FullRunTests : IDisposable
     }
 
     [Fact]
+    public void The_view_shows_what_was_done_and_what_comes_next()
+    {
+        var history = FullRunRecorder.OpenHistory(Path.Combine(_directory, "view.jsonl"), e => Assert.Fail(e.Message));
+        var recorder = new FullRunRecorder(history, new Runner("me", "Name"), _clock);
+        var view = new FullRunView(_timer, recorder);
+
+        Assert.Equal(["Light", "Grounds", "Spider", "Summoning"], view.Current(1).Rows.Select(row => row.Name));
+
+        Start();
+        Complete(GameLevel.TempleOfLight, 100);
+        _clock.Advance(11);
+        Complete(GameLevel.SpiderTomb, 50); // Out of order.
+        _clock.Advance(11);
+        Complete(GameLevel.TempleGrounds, 50);
+
+        var run = view.Current(1);
+        Assert.Equal(["Spider", "Grounds", "Summoning", "Gate"], run.Rows.Select(row => row.Name));
+        Assert.Equal(2, run.Completed);
+        Assert.Equal(TimeSpan.FromSeconds(161), run.Rows[0].Time);
+        Assert.Null(run.Rows[2].Time);
+        Assert.Equal(_timer.Time, run.Time);
+    }
+
+    [Fact]
     public void Starts_when_the_first_level_starts_counting() => Assert.Equal(FullRunEvent.Started, Start());
+
+    [Fact]
+    public void IL_mode_starts_no_run_but_lets_one_under_way_go_on()
+    {
+        _rules.StartsRuns = false;
+        Assert.Equal(FullRunEvent.None, Start());
+        Assert.Equal(FullRunEvent.None, Complete(GameLevel.TempleOfLight, 100));
+
+        _rules.StartsRuns = true;
+        _clock.Advance(11);
+        Assert.Equal(FullRunEvent.Started, Start());
+
+        _rules.StartsRuns = false;
+        Assert.Equal(FullRunEvent.Split, Complete(GameLevel.TempleOfLight, 100));
+
+        // Restarting ends it, and the next one does not start.
+        Assert.Equal(FullRunEvent.Reset, Step(FirstLevelLoading, GameState.InLoadScreen));
+        Assert.Equal(FullRunEvent.None, Step(FirstLevel));
+    }
 
     [Fact]
     public void Attaching_part_way_through_the_first_level_does_not_start()

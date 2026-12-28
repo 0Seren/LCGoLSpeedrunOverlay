@@ -34,6 +34,71 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task Takes_up_changes_made_by_LiveSplit()
+    {
+        var store = Open();
+        var other = Open();
+        other.Change(other.Current with { IlMode = true, SplitsKey = "Ctrl+F2" });
+        await other.Completion;
+
+        Assert.False(store.Current.IlMode);
+        store.Refresh();
+        Assert.Equal(other.Current, store.Current);
+    }
+
+    [Fact]
+    public async Task Tries_again_when_the_file_was_in_use()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        var errors = 0;
+        var store = new SettingsStore(path, _ => errors++);
+        var other = Open();
+        other.Change(other.Current with { IlMode = true });
+        await other.Completion;
+
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
+            store.Refresh();
+        Assert.Equal(1, errors);
+        Assert.False(store.Current.IlMode);
+
+        store.Refresh();
+        Assert.True(store.Current.IlMode);
+    }
+
+    [Fact]
+    public async Task Saves_once_a_reader_is_done_with_the_file()
+    {
+        var path = Path.Combine(_directory, "settings.json");
+        File.WriteAllText(path, "{}");
+        var store = Open();
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            store.Change(store.Current with { IlMode = true });
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            Assert.False(store.Completion.IsCompleted);
+        }
+
+        await store.Completion;
+        Assert.True(Open().Current.IlMode);
+    }
+
+    [Fact]
+    public void Keeps_what_it_has_when_the_file_is_spoilt()
+    {
+        var errors = 0;
+        var path = Path.Combine(_directory, "settings.json");
+        File.WriteAllText(path, """{"ShowSplits":false}""");
+        var store = new SettingsStore(path, _ => errors++);
+
+        File.WriteAllText(path, "{oops");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(5));
+        store.Refresh();
+
+        Assert.Equal(1, errors);
+        Assert.False(store.Current.ShowSplits);
+    }
+
+    [Fact]
     public async Task Remembers_changes()
     {
         var store = Open();

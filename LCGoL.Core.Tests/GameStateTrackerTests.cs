@@ -47,6 +47,28 @@ public class GameStateTrackerTests
         Assert.Equal(GameState.InLevel, After(Playing, loading, loading, Playing, Playing));
     }
 
+    [Fact]
+    public void Coop_load_that_starts_on_the_end_screen_is_noticed()
+    {
+        var tracker = new GameStateTracker();
+        var finished = Playing with { PlayerCount = 2, CoopLoading = 1, IsOnEndScreen = true };
+        tracker.Update(finished);
+        Assert.False(tracker.IsLoading);
+
+        tracker.Update(finished with { CoopLoading = 2 });
+        Assert.True(tracker.IsLoading);
+        Assert.Equal(GameState.InEndScreen, tracker.State);
+
+        var loading = finished with { CoopLoading = 2, IsOnEndScreen = false };
+        tracker.Update(loading);
+        Assert.Equal(GameState.InLoadScreen, tracker.State);
+
+        tracker.Update(loading with { CoopLoading = 3 });
+        tracker.Update(loading with { CoopLoading = 1 });
+        Assert.False(tracker.IsLoading);
+        Assert.Equal(GameState.InLevel, tracker.State);
+    }
+
     [Theory]
     [InlineData(7, 2, 0, 0)] // new game
     [InlineData(1, 2, 0, 0)] // level change

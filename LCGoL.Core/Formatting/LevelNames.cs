@@ -4,6 +4,8 @@ namespace LCGoL.Core.Formatting;
 
 public static class LevelNames
 {
+    private const int LongestShortName = 14; // What a column has room for.
+
     public static string FullName(this GameLevel level) => level switch
     {
         GameLevel.TempleOfLight => "Temple of Light",
@@ -42,4 +44,23 @@ public static class LevelNames
         GameLevel.XolotlsStronghold => "Xolotl",
         _ => "-",
     };
+
+    /// <summary>
+    /// The same for a split named by the runner in LiveSplit: the level's short name if it is a level, or
+    /// as much of the name as fits.
+    /// </summary>
+    public static string ShortSplitName(string name)
+    {
+        // LiveSplit marks subsplits with a leading "-", and the last of a group with "{Group} ".
+        int groupEnd = name.StartsWith("{", StringComparison.Ordinal) ? name.IndexOf('}') : -1;
+        name = name.Substring(groupEnd + 1).TrimStart('-').Trim();
+
+        for (var level = GameLevel.TempleOfLight; level <= GameLevel.XolotlsStronghold; level++)
+        {
+            if (string.Equals(name, level.FullName(), StringComparison.OrdinalIgnoreCase))
+                return level.ShortName();
+        }
+
+        return name.Length <= LongestShortName ? name : name.Substring(0, LongestShortName - 1) + ".";
+    }
 }

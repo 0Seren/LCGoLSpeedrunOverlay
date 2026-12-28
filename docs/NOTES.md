@@ -2,8 +2,7 @@
 
 ## Decisions (with the project owner, December 2026)
 
-- Stand-alone app with an in-game overlay, in C# only. LiveSplit support comes much later and would
-  only launch this app.
+- Stand-alone app with an in-game overlay, in C# only, plus a LiveSplit autosplitter (see LiveSplit).
 - No EasyHook: it could get stuck until a PC restart.
 - Maintainability matters. The old code's bitmap handling and memory watching are not a model to copy.
 - Timing is load removed time, not the in-game timer, which is broken.
@@ -28,14 +27,13 @@
   alone because it repeats every revolution half; a running clock beside it has been suggested.
 
 - Full game runs: build our own splitter (to see splits in game, and for people without LiveSplit),
-  keeping the run rules separate from what acts on them. Later, the same `RunSignals` can drive
-  LiveSplit; those users would turn Fatalis's autosplitter off to avoid double splits.
+  keeping the run rules separate from what acts on them. The same `RunSignals` drive LiveSplit.
 - Splits go bottom left and debug info bottom right (others may prefer otherwise; `ScreenLayout`).
   Totec's portrait mirrors Lara's on the right in co-op.
 - The IL time and its PB are always visible left of Lara's portrait (`LevelTimePanel`); the run
   total ends the splits strip. The debug panel only shows raw game readings, so hiding it loses no
   timing.
-- Panels are hidden with F6 (IL time), F7 (splits) and F8 (debug), remembered in `settings.json`.
+- Panels are hidden with F6 (IL time), F7 (splits) and F8 (debug) unless other keys are chosen, remembered in `settings.json`.
   Hidden panels are still timed and saved. The spinning rectangle cannot be hidden.
 - Attempts do not count while the debug panel is shown, so it is off by default.
 - Splits are always shown while enabled, menus included. The main menu also lists the F keys.
@@ -88,9 +86,53 @@
 - The old `ResetHook` returned success even when `Reset` failed.
 
 ### LiveSplit
-- LiveSplit has a built-in server (named pipe `\\.\pipe\LiveSplit`, or TCP 16834) taking newline
-  terminated commands such as `starttimer`, `split`, `pausegametime`. No component would be needed.
-  Not yet checked: whether the runner must start it each time.
+Decisions (December 2026):
+- One DLL, `LiveSplit.LCGoL.dll`, in this repository. It will carry the launcher, overlay and recorder
+  inside it, unpack them and run them. Everything but this DLL stays on the current .NET.
+- LiveSplit owns the timer for full runs, and the overlay will show LiveSplit's time and splits, so
+  there is one clock. Without LiveSplit the overlay times the run itself. ILs are always our own timer.
+- The overlay is off by default for LiveSplit users: an update must not inject into anyone's game unasked.
+- The overlay still times and saves full runs itself while showing LiveSplit's, so `fullruns.jsonl` may differ
+  from LiveSplit by a few milliseconds (3 and 7 ms in the first real test).
+- If the launcher ends while the game is open, the autosplitter starts it again, three times at most. One that finds
+  another launcher open waits its turn, so stopping the stand-alone one lets LiveSplit's take over.
+- The autosplitter closes the launcher's input to stop it, which also happens if LiveSplit crashes. Only one
+  launcher runs at a time (a mutex), because two would run two recorders.
+- People install it by hand until testing is done. Only then ask to replace Fatalis's entry in
+  `LiveSplit.AutoSplitters.xml`, after asking them and the game's moderators.
+- Steps: timing only; bundle and start the overlay; settings page; release and updates; the listing.
+
+- IL mode only stops new runs from starting, so pressing its key by mistake in a run costs nothing. It is one
+  setting for the overlay and LiveSplit. The strip says when it is on.
+- The settings are in `settings.json` for both; each looks for changes every half second (`SettingsStore`,
+  `SharedSettings`). Only "Show the overlay" is LiveSplit's, kept with the layout or splits.
+- Fatalis's autosplitter has no settings. It plays a sound and logs new bests of the in-game timer. Ours has
+  the level times window instead, from our own times, so without the overlay there is neither.
+- `VideoFiles.Find` matches a video to a run by level, time and date. A renamed video is not found.
+
+- After a crash the game comes back without a `Reset` signal, so `Start` must end the old run itself.
+- Either side can find `settings.json` in use by the other: reading and saving are both tried again.
+- Not known: whether a co-op load can start while the end screen flag is still up. It is handled as Fatalis does,
+  which pauses at once; look at it in the co-op test.
+
+How LiveSplit 1.8.37 behaves (read in its source):
+- A game can be in the autosplitter list only once.
+- The list downloads a component DLL only if it is missing. Later versions come from the update XML the
+  component's factory points to (`XMLURL`), checked at startup; the user is asked. A new file name in the
+  list therefore reaches everyone, and a changed DLL under the same name does not.
+- Its release says .NET 4.8.1, but its source went back to 4.8 on 1 December 2026 to support Windows 7
+  and older Windows 10. So we target 4.8.
+- Versions 1.8.15 to 1.8.28 do not ship `System.Memory.dll`, so the shared code avoids `Span`.
+- `build.ps1` may set `Platform=x86` for the native projects. The component must stay AnyCPU, or 64-bit
+  LiveSplit silently does not load it.
+- Checked with a scripted fake game against Fatalis's v1.4.1 release DLL (5 levels each, solo and co-op, with loads,
+  deaths and a flickering end screen): splits agreed within 1 ms. Both poll every 15 ms, so both were
+  up to 42 ms from the fake game's own time. Then checked in the real game, solo: starts, loads, splits and restarts.
+- The overlay from inside the DLL was checked end to end with LiveSplit's own code and a Direct3D test window
+  named lcgol.exe: it starts, shows LiveSplit's splits, and stops when unticked or when LiveSplit is killed.
+- Updates come from the "latest" release on GitHub, which leaves out pre-releases, so `build.yml` marks tags with a
+  "-" as such. The owner wants the LiveSplit integration to be version 2, so it starts at v2.0.0-beta.1.
+  LiveSplit compares four numbers: v1.2.3-beta.4 is 1.2.3.4 and v1.2.3 is 1.2.3.1000 (`build.ps1 -Tag`).
 
 ## Status
 
@@ -120,20 +162,27 @@ signed in player; the partner's name is needed before co-op times go online.
 
 ## Next
 
-1. More settings (issue #8) as they are needed.
-2. A settings window in the launcher.
+1. The LiveSplit steps above.
+2. A settings window for people without LiveSplit.
 3. All Rewards and practice saves (#12): back up the current save first; check how Steam Cloud reacts.
 4. Sub-area splits (#13) and map popups (#2).
 5. Port what is still wanted from the old .NET Framework / LiveSplit version, which is on the
    `livesplit-wip` branch.
 
 The smoke test's device reset failed twice in a row on 25 December 2026, then passed three times with
-no change to the overlay. The cause is unknown (it did not print the error code then, it does now).
+no change to the overlay. The cause was found on 28 December: the first time Windows runs a program, its device's
+`Reset` is a function in `apphelp.dll`, and once the overlay is in, Direct3D's own is put back after the first frame. Our
+hook was then on a function no longer used, so the fonts were still held at the next reset (`D3DERR_INVALIDCALL`). The
+device's `Reset` is now looked at on every frame. `Present` and `EndScene` are not swapped. `build.ps1` also runs the
+smoke test as a program Windows has not seen; running the same copy again always passes.
+
+While looking, two more were fixed: a hook that another program got in the way of was silently absent, and is now tried
+again; and one that another program removes later is put back.
 
 ## Releases
 
-`.github/workflows/build.yml` builds every push. Pushing a `v*` tag also makes a GitHub release with
-the launcher and the overlay. The smoke test does not run there (no graphics card), so run
+`.github/workflows/build.yml` builds every push. Pushing a `v*` tag (v1.2.3 or v1.2.3-beta.4) also makes a
+GitHub release with the stand-alone zip, the LiveSplit DLL and its update file; with a "-" it is a pre-release. The smoke test does not run there (no graphics card), so run
 `build.cmd` with the game closed before tagging.
 
 The owner's autosave pack for practice saves is outside the repository, in their Downloads folder

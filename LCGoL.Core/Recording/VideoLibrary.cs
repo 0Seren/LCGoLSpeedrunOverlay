@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
-using LCGoL.Core.Formatting;
 using LCGoL.Core.Game;
 
 namespace LCGoL.Core.Recording;
@@ -17,8 +16,8 @@ public sealed record RecordedAttempt(GameLevel Level, int Players, TimeSpan Time
 public sealed partial class VideoLibrary(string root)
 {
     public const int KeptOfEach = 3;
-    private const string Recent = "Recent";
-    private const string Best = "PBs";
+    private const string Recent = VideoFiles.Recent;
+    private const string Best = VideoFiles.Best;
 
     private sealed record Video(string Folder, string Name, TimeSpan Time, string Date, long Size, bool InRecent, bool InBest);
 
@@ -32,8 +31,8 @@ public sealed partial class VideoLibrary(string root)
     /// <param name="limit">The most all the videos may take, in bytes.</param>
     public void Keep(string video, RecordedAttempt run, long limit)
     {
-        var level = Path.Combine(root, "ILs", run.Level.FullName() + (run.Players > 1 ? " (Co-op)" : ""));
-        var name = NameFor(run);
+        var level = VideoFiles.LevelFolder(root, run.Level, coop: run.Players > 1);
+        var name = VideoFiles.Name(run.Time, run.Date, run.IsValid);
         var recent = Path.Combine(level, Recent, name);
         Directory.CreateDirectory(Path.Combine(level, Recent));
         Directory.CreateDirectory(Path.Combine(level, Best));
@@ -56,13 +55,6 @@ public sealed partial class VideoLibrary(string root)
         }
 
         Trim(limit, level, name);
-    }
-
-    private static string NameFor(RecordedAttempt run)
-    {
-        var time = run.Time;
-        var date = run.Date.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
-        return $"{(int)time.TotalMinutes}m{time.Seconds:00}.{time.Milliseconds:000}s {date}{(run.IsValid ? "" : " invalid")}.mp4";
     }
 
     /// <summary>

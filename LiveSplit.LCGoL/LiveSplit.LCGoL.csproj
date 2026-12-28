@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The LiveSplit autosplitter. LiveSplit runs on .NET Framework, so this project does too; the
+       rest of the solution does not. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- LiveSplit may run as 32 or 64-bit, whatever build.ps1 has set up for the native projects. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>embedded</DebugType>
+    <!-- LiveSplit 1.8.37 targets 4.8.1. Staying on 4.8 also works with older versions of it. -->
+    <ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>true</ResolveAssemblyReferenceIgnoreTargetFrameworkAttributeVersionMismatch>
+  </PropertyGroup>
+
+  <!-- Compiled in rather than referenced, so that LiveSplit has a single file to download. Keep these
+       folders to what .NET Framework has, or can be given in Polyfills.cs. -->
+  <ItemGroup>
+    <Compile Include="..\LCGoL.Core\Game\*.cs" LinkBase="Core\Game" />
+    <Compile Include="..\LCGoL.Core\Memory\*.cs" LinkBase="Core\Memory" />
+    <Compile Include="..\LCGoL.Core\Timing\RunRules.cs" LinkBase="Core\Timing" />
+    <Compile Include="..\LCGoL.Core\Timing\FullRunStatus.cs" LinkBase="Core\Timing" />
+    <Compile Include="..\LCGoL.Core\Display\RunView.cs" LinkBase="Core\Display" />
+    <Compile Include="..\LCGoL.Core\Display\RunChannel.cs" LinkBase="Core\Display" />
+    <Compile Include="..\LCGoL.Core\Formatting\*.cs" LinkBase="Core\Formatting" />
+    <Compile Include="..\LCGoL.Core\Settings\OverlaySettings.cs" LinkBase="Core\Settings" />
+    <Compile Include="..\LCGoL.Core\Settings\Hotkey.cs" LinkBase="Core\Settings" />
+    <Compile Include="..\LCGoL.Core\Leaderboards\RunRecord.cs" LinkBase="Core\Leaderboards" />
+    <Compile Include="..\LCGoL.Core\Leaderboards\SheetCsv.cs" LinkBase="Core\Leaderboards" />
+    <Compile Include="..\LCGoL.Core\Leaderboards\SheetRow.cs" LinkBase="Core\Leaderboards" />
+    <Compile Include="..\LCGoL.Core\Recording\VideoFiles.cs" LinkBase="Core\Recording" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="LiveSplit.Core" HintPath="..\lib\LiveSplit\LiveSplit.Core.dll" Private="false" />
+    <Reference Include="UpdateManager" HintPath="..\lib\LiveSplit\UpdateManager.dll" Private="false" />
+    <Reference Include="System.IO.Compression" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+
+  <!-- build.ps1 sets OverlayFiles to the folder it published the rest to. Without it, as in Visual Studio,
+       the autosplitter times runs but has no overlay to start. -->
+  <Target Name="BundleOverlay" BeforeTargets="AssignTargetPaths" Condition="'$(OverlayFiles)' != ''">
+    <PropertyGroup>
+      <BundleFolder>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)bundle</BundleFolder>
+      <BundleZip>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)overlay.zip</BundleZip>
+    </PropertyGroup>
+    <Copy SourceFiles="$(OverlayFiles)\LCGoL.Launcher.exe;$(OverlayFiles)\LCGoL.Overlay.dll;$(OverlayFiles)\LCGoL.Recorder.exe"
+          DestinationFolder="$(BundleFolder)" />
+    <ZipDirectory SourceDirectory="$(BundleFolder)" DestinationFile="$(BundleZip)" Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(BundleZip)" LogicalName="overlay.zip" WithCulture="false" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -48,11 +48,13 @@ internal static class LevelTimes
         }
     }
 
-    public static string? Video(RunRecord run, string? videoFolder)
+    /// <param name="listed">Shared by all the runs looked up together, so that each folder is read once.</param>
+    public static string? Video(RunRecord run, string? videoFolder, IDictionary<string, string[]> listed)
     {
         try
         {
-            return VideoFiles.Find(VideoFiles.Root(videoFolder), run.Level, run.Mode == PlayerMode.Coop, run.Time, run.Date);
+            return VideoFiles.Find(VideoFiles.Root(videoFolder), run.Level, run.Mode == PlayerMode.Coop, run.Time,
+                run.Date, listed);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {

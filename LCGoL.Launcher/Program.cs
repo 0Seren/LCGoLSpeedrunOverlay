@@ -15,13 +15,24 @@ AppDomain.CurrentDomain.UnhandledException += (_, e) =>
 
 var workDirectory = Path.Combine(Path.GetTempPath(), "LCGoLOverlay");
 var logPath = Path.Combine(workDirectory, "overlay.log");
-// Two launchers would run two recorders for one game. One that is still stopping needs a few seconds.
+var enter = unattended ? Task.Run(Console.ReadLine) : null;
+
+// Two launchers would run two recorders for one game. One started by LiveSplit waits its turn.
 using var onlyOne = new Mutex(false, "LCGoLOverlayLauncher");
-if (!TryTake(onlyOne, unattended ? TimeSpan.FromSeconds(15) : TimeSpan.Zero))
+if (!TryTake(onlyOne, TimeSpan.Zero))
 {
     Console.Error.WriteLine("The overlay is already running, from LiveSplit or another launcher window.");
-    WaitForEnter();
-    return 1;
+    if (enter is null)
+    {
+        WaitForEnter();
+        return 1;
+    }
+
+    while (!TryTake(onlyOne, TimeSpan.FromMilliseconds(250)))
+    {
+        if (enter.IsCompleted)
+            return 0;
+    }
 }
 
 // Only now, as another launcher would be using them.
@@ -38,7 +49,6 @@ if (!File.Exists(builtDll))
 
 Console.WriteLine("Waiting for lcgol.exe...");
 Process? game;
-var enter = unattended ? Task.Run(Console.ReadLine) : null;
 while ((game = Process.GetProcessesByName("lcgol").FirstOrDefault()) is null || game.MainWindowHandle == 0)
 {
     if (enter is { IsCompleted: true })

@@ -121,12 +121,13 @@ internal sealed class LevelTimesWindow : Form
             ? bests.Values.OrderBy(run => run.Level).ThenBy(run => run.Mode).ThenBy(run => run.RunnerName)
             : all.OrderByDescending(run => run.Date);
 
+        var videos = new Dictionary<string, string[]>();
         _list.BeginUpdate();
         _list.Items.Clear();
         foreach (var run in shown.Where(run => _level.SelectedIndex == 0 || (int)run.Level == _level.SelectedIndex - 1))
         {
             bests.TryGetValue((run.Board, run.RunnerId), out var best);
-            _list.Items.Add(NewItem(run, best, published));
+            _list.Items.Add(NewItem(run, best, published, videos));
         }
 
         _list.EndUpdate();
@@ -134,10 +135,11 @@ internal sealed class LevelTimesWindow : Form
         ShowSelected();
     }
 
-    private ListViewItem NewItem(RunRecord run, RunRecord? best, IReadOnlyList<RunRecord> published)
+    private ListViewItem NewItem(RunRecord run, RunRecord? best, IReadOnlyList<RunRecord> published,
+        IDictionary<string, string[]> videos)
     {
         bool isBest = ReferenceEquals(run, best);
-        var video = LevelTimes.Video(run, _videoFolder());
+        var video = LevelTimes.Video(run, _videoFolder(), videos);
         var item = new ListViewItem(
         [
             run.Level.FullName(),

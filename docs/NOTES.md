@@ -94,6 +94,8 @@ Decisions (December 2026):
 - The overlay is off by default for LiveSplit users: an update must not inject into anyone's game unasked.
 - The overlay still times and saves full runs itself while showing LiveSplit's, so `fullruns.jsonl` may differ
   from LiveSplit by a few milliseconds (3 and 7 ms in the first real test).
+- If the launcher ends while the game is open, the autosplitter starts it again, three times at most. One that finds
+  another launcher open waits its turn, so stopping the stand-alone one lets LiveSplit's take over.
 - The autosplitter closes the launcher's input to stop it, which also happens if LiveSplit crashes. Only one
   launcher runs at a time (a mutex), because two would run two recorders.
 - People install it by hand until testing is done. Only then ask to replace Fatalis's entry in

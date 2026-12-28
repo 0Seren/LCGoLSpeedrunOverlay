@@ -9,24 +9,48 @@ namespace LiveSplit.LCGoL;
 /// </summary>
 internal sealed class OverlayLauncher : IDisposable
 {
+    private const int MaximumRestarts = 3;
+    private static readonly TimeSpan RestartInterval = TimeSpan.FromSeconds(10);
+
     private int? _gameId;
+    private int _restarts;
+    private long _lastStart;
 
     // Unpacking and starting take a moment, so they happen in the background, one after another.
     private Task<Process?> _launcher = Task.FromResult<Process?>(null);
 
-    /// <summary>Call often. Starts the overlay in a game it is not in yet, and stops it when given null.</summary>
+    /// <summary>
+    /// Call often. Starts the overlay in a game it is not in yet, and stops it when given null. Starts it again
+    /// if its launcher has ended while the game is still there.
+    /// </summary>
     public void Update(int? gameId)
     {
-        if (gameId == _gameId)
+        if (gameId != _gameId)
+        {
+            _gameId = gameId;
+            _restarts = 0;
+        }
+        else if (HasEnded())
+        {
+            _restarts++;
+        }
+        else
+        {
             return;
+        }
 
-        _gameId = gameId;
+        _lastStart = TimeProvider.System.GetTimestamp();
         _launcher = _launcher.ContinueWith(previous =>
         {
             Stop(previous.Result);
             return gameId is null ? null : Start();
         }, TaskScheduler.Default);
     }
+
+    // Only a few times, so that an overlay that cannot run is not put into the game over and over.
+    private bool HasEnded() => _gameId is not null && _restarts < MaximumRestarts
+        && TimeProvider.System.GetElapsedTime(_lastStart) >= RestartInterval
+        && _launcher is { Status: TaskStatus.RanToCompletion, Result.HasExited: true };
 
     private static Process? Start()
     {

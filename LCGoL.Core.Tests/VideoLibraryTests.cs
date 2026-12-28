@@ -61,6 +61,25 @@ public sealed class VideoLibraryTests : IDisposable
     }
 
     [Fact]
+    public void ReadsEachFolderOnceForManyAttempts()
+    {
+        Keep(10);
+        Keep(20);
+        var listed = new Dictionary<string, string[]>();
+        string? Find(int seconds) => VideoFiles.Find(_root, GameLevel.SpiderTomb, coop: false,
+            TimeSpan.FromSeconds(seconds), new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), listed);
+
+        var first = Find(10);
+        Assert.NotNull(first);
+        Assert.Equal(2, listed.Count);
+
+        // What was listed is used as it is, even for a file that has gone since.
+        File.Delete(Find(20)!);
+        Assert.NotNull(Find(20));
+        Assert.Equal(first, Find(10));
+    }
+
+    [Fact]
     public void KeepsInvalidRunsOutOfTheBest()
     {
         Keep(10, valid: false);

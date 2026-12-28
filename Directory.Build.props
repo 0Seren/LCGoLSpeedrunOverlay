@@ -3,5 +3,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- build.ps1 sets the real one for a release. -->
+    <Version>0.0.0-dev</Version>
   </PropertyGroup>
 </Project>

@@ -18,10 +18,16 @@ public sealed class GuardianOfLightFactory : IComponentFactory
 
     public string UpdateName => ComponentName;
 
-    // Empty means LiveSplit finds no updates.
-    public string UpdateURL => "";
+    /// <summary>
+    /// GitHub gives the files of the newest release here, leaving out pre-releases. LiveSplit looks at startup and asks
+    /// before updating. A build that is not a release has no version, and must not be replaced by one that is.
+    /// </summary>
+    public string UpdateURL => Version == new Version(0, 0, 0, 0)
+        ? ""
+        : "https://github.com/0Seren/LCGoLSpeedrunOverlay/releases/latest/download/";
 
-    public string XMLURL => "";
+    /// <summary>Written by build.ps1.</summary>
+    public string XMLURL => UpdateURL.Length == 0 ? "" : UpdateURL + "update.LiveSplit.LCGoL.xml";
 
     public Version Version => Assembly.GetExecutingAssembly().GetName().Version;
 

@@ -123,7 +123,9 @@ How LiveSplit 1.8.37 behaves (read in its source):
   up to 42 ms from the fake game's own time. Then checked in the real game, solo: starts, loads, splits and restarts.
 - The overlay from inside the DLL was checked end to end with LiveSplit's own code and a Direct3D test window
   named lcgol.exe: it starts, shows LiveSplit's splits, and stops when unticked or when LiveSplit is killed.
-- Before step 4, `build.yml` must mark `-beta` tags as pre-releases, or the "latest" download is a beta.
+- Updates come from the "latest" release on GitHub, which leaves out pre-releases, so `build.yml` marks tags with a
+  "-" as such. The owner wants the LiveSplit integration to be version 2, so it starts at v2.0.0-beta.1.
+  LiveSplit compares four numbers: v1.2.3-beta.4 is 1.2.3.4 and v1.2.3 is 1.2.3.1000 (`build.ps1 -Tag`).
 
 ## Status
 
@@ -165,8 +167,8 @@ no change to the overlay. The cause is unknown (it did not print the error code 
 
 ## Releases
 
-`.github/workflows/build.yml` builds every push. Pushing a `v*` tag also makes a GitHub release with
-the launcher and the overlay. The smoke test does not run there (no graphics card), so run
+`.github/workflows/build.yml` builds every push. Pushing a `v*` tag (v1.2.3 or v1.2.3-beta.4) also makes a
+GitHub release with the stand-alone zip, the LiveSplit DLL and its update file; with a "-" it is a pre-release. The smoke test does not run there (no graphics card), so run
 `build.cmd` with the game closed before tagging.
 
 The owner's autosave pack for practice saves is outside the repository, in their Downloads folder

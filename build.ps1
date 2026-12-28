@@ -3,10 +3,24 @@
 param(
     [string] $Output = (Join-Path $PSScriptRoot 'bin'),
     # The smoke test needs a graphics card and the DirectX 9 extras, which build servers lack.
-    [switch] $SkipSmokeTest
+    [switch] $SkipSmokeTest,
+    # For a release: v1.2.3 or v1.2.3-beta.4. Also writes the file LiveSplit looks at for updates.
+    [string] $Tag
 )
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
+
+$version = @()
+if ($Tag) {
+    if ($Tag -cnotmatch '^v(\d+)\.(\d+)\.(\d+)(-[a-z]+(\.(\d+))?)?$') {
+        throw "A release tag looks like v1.2.3 or v1.2.3-beta.4, not '$Tag'."
+    }
+
+    # LiveSplit compares only numbers, so the last one puts the betas in order and the release after them.
+    $revision = if (-not $Matches[4]) { 1000 } elseif ($Matches[6]) { [int]$Matches[6] } else { 0 }
+    $number = "$($Matches[1]).$($Matches[2]).$($Matches[3]).$revision"
+    $version = @("-p:Version=$($Tag.Substring(1))", "-p:AssemblyVersion=$number", "-p:FileVersion=$number")
+}
 
 function Invoke-Dotnet {
     dotnet @args
@@ -32,7 +46,7 @@ if (Test-Path $installer) {
             # The recorder is 64-bit and needs the other environment, so it is published in its own
             # shell before this one is set up for 32-bit.
             $vcvars64 = Join-Path $tools 'vcvars64.bat'
-            cmd /c "`"$vcvars64`" >nul 2>&1 && dotnet publish `"$recorder`" -c Release -o `"$Output`" -p:IlcUseEnvironmentalTools=true"
+            cmd /c "`"$vcvars64`" >nul 2>&1 && dotnet publish `"$recorder`" -c Release -o `"$Output`" -p:IlcUseEnvironmentalTools=true $version"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             $recorderPublished = $true
 
@@ -45,11 +59,26 @@ if (Test-Path $installer) {
 }
 
 Invoke-Dotnet test --project (Join-Path $PSScriptRoot 'LCGoL.Core.Tests')
-if (-not $recorderPublished) { Invoke-Dotnet publish $recorder -c Release -o $Output }
-Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Launcher') -c Release -o $Output @native
-Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Overlay') -c Release -o $Output @native
+if (-not $recorderPublished) { Invoke-Dotnet publish $recorder -c Release -o $Output @version }
+Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Launcher') -c Release -o $Output @native @version
+Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LCGoL.Overlay') -c Release -o $Output @native @version
 # Last, because it carries the others inside it.
-Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LiveSplit.LCGoL') -c Release -o $Output "-p:OverlayFiles=$((Resolve-Path $Output).Path)"
+Invoke-Dotnet publish (Join-Path $PSScriptRoot 'LiveSplit.LCGoL') -c Release -o $Output "-p:OverlayFiles=$((Resolve-Path $Output).Path)" @version
+if ($Tag) {
+    @"
+<?xml version="1.0" encoding="utf-8"?>
+<updates>
+  <update version="$number">
+    <files>
+      <file path="LiveSplit.LCGoL.dll" localPath="Components/LiveSplit.LCGoL.dll" status="changed" />
+    </files>
+    <changelog>
+      <change>What is new: https://github.com/0Seren/LCGoLSpeedrunOverlay/releases/tag/$Tag</change>
+    </changelog>
+  </update>
+</updates>
+"@ | Set-Content (Join-Path $Output 'update.LiveSplit.LCGoL.xml')
+}
 if ($SkipSmokeTest) {
     Write-Warning 'Smoke test skipped as asked.'
 } elseif (Get-Process lcgol -ErrorAction Ignore) {

@@ -189,3 +189,6 @@ silence is written when there is no sound, because pictures wait for the sound t
 pictures are left out while the encoder is over a second behind. Measured with the recorder's own code: a
 20 second pause peaked at 2.4 GB before and 210 MB after. A process that plays nothing still delivers
 (silent) sound.
+
+If the game is tabbed out of on the Level Complete screen, the recorder ends and files the video itself once
+the result has been up its 5 seconds, as the overlay cannot say so until the game is back.

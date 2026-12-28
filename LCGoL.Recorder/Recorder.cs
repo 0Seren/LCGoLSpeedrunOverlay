@@ -71,6 +71,13 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
     /// </summary>
     public void FillPause(long now)
     {
+        // Tabbed out of on the Level Complete screen, the game cannot say that the video is over. It is.
+        if (_result is { } result && now - Delay >= result.HoldUntil)
+        {
+            StopCurrent();
+            return;
+        }
+
         if (_video is null || _start is not { } start || _video.IsBehind)
             return;
 
@@ -90,8 +97,12 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         if (_start is null)
             return;
 
+        long end = _result?.HoldUntil ?? long.MaxValue;
         _audio?.Read((sound, time) =>
         {
+            if (time >= end)
+                return;
+
             foreach (short sample in MemoryMarshal.Cast<byte, short>(sound))
                 _loudest = Math.Max(_loudest, Math.Abs((int)sample));
 

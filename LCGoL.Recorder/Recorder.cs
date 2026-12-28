@@ -15,6 +15,11 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
     private int _loudest;
     private VideoTimeline _timeline = new();
     private Message? _result;
+    private long _latestEnd;
+    private int _refused;
+
+    // How long a picture or sound may take to get here. Only what is later than this is filled in for.
+    private const long Delay = RecordingClock.PerSecond / 2;
 
     // Made ahead of time, so that nothing is created just as a level starts.
     private (Mp4Writer Video, GameAudio? Audio, string Path, int Width, int Height)? _ready;
@@ -26,14 +31,22 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
             case MessageKind.Start:
                 StopCurrent();
                 Begin(new string(MemoryMarshal.Cast<byte, char>(payload)), message.Width, message.Height);
+                _latestEnd = message.HoldUntil;
                 break;
 
             case MessageKind.Frame when _video is not null:
+                if (_video.IsBehind)
+                {
+                    _refused++; // The picture before it is held instead.
+                    break;
+                }
+
                 _start ??= message.Time;
                 if (_timeline.Place(message.Time - _start.Value) is { } place)
                 {
                     _video.WriteFrame(payload, place);
                     _frames++;
+                    KeepSoundUp(_video);
                 }
 
                 break;
@@ -51,6 +64,22 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
                 break;
         }
     }
+
+    /// <summary>
+    /// Holds the last picture while the game shows none, as when it is tabbed out of. Call whenever there is no
+    /// message. Filling a long pause only at its end would hand the encoder minutes of video at once.
+    /// </summary>
+    public void FillPause(long now)
+    {
+        if (_video is null || _start is not { } start || _video.IsBehind)
+            return;
+
+        // The game cannot end a recording that has gone on too long while it is not running.
+        _video.Hold(Math.Min(now - Delay, _latestEnd) - start);
+        KeepSoundUp(_video);
+    }
+
+    private void KeepSoundUp(Mp4Writer video) => video.PadAudio(video.VideoEnd - (_audio is null ? 0 : Delay));
 
     public void ReadAudio()
     {
@@ -151,6 +180,7 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
         _frames = 0;
         _loudest = 0;
         _timeline = new();
+        _refused = 0;
         _result = null;
         if (!Fits(path, width, height))
             Prepare(path, width, height);
@@ -200,7 +230,8 @@ internal sealed class Recorder(int gameProcessId, Action<string> log) : IDisposa
                 saved = true;
                 log($"Saved {_path}: {_frames} frames, {TimeSpan.FromTicks(_video.VideoEnd):m\\:ss\\.fff}, " +
                     $"{new FileInfo(_path).Length / 1_000_000} MB, loudest sound {_loudest * 100 / short.MaxValue}%, " +
-                    $"{_timeline.Missing} pictures repeated to fill gaps (longest {_timeline.LongestGap} frames)");
+                    $"{_timeline.Missing} pictures repeated to fill gaps (longest {_timeline.LongestGap} frames), " +
+                    $"{_refused} left out because the encoder was behind");
             }
         }
         finally

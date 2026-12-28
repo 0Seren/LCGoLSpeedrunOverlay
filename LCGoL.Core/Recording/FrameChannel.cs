@@ -7,7 +7,10 @@ namespace LCGoL.Core.Recording;
 
 public enum MessageKind
 {
-    /// <summary>A recording begins. The payload is the file path in UTF-16.</summary>
+    /// <summary>
+    /// A recording begins. The payload is the file path in UTF-16, and <see cref="Message.HoldUntil"/> the
+    /// latest it may go on until.
+    /// </summary>
     Start = 1,
 
     /// <summary>One picture, 32-bit BGRX, top row first, with no gaps between rows.</summary>
@@ -36,7 +39,7 @@ public struct Message
     /// <summary>When it happened, on <see cref="RecordingClock"/>.</summary>
     public long Time;
 
-    /// <summary>For <see cref="MessageKind.End"/>: how long to hold the last picture until.</summary>
+    /// <summary>How long to hold the last picture until, at most.</summary>
     public long HoldUntil;
 
     public int Keep;

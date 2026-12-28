@@ -20,6 +20,8 @@ internal sealed class VideoRecorder : IDisposable
     private int _width, _height, _maxHeight;
     private FramePacer _pacer = new();
 
+    private long _latestEnd;
+
     // Set once the level is finished: from then on its video is kept, whatever happens.
     private long? _finishedUntil;
 
@@ -97,7 +99,7 @@ internal sealed class VideoRecorder : IDisposable
         _copier ??= new FrameCopier(device, width, height);
     }
 
-    public void Start(string path, int maxHeight)
+    public void Start(string path, int maxHeight, TimeSpan longest)
     {
         if (!Connect())
         {
@@ -106,6 +108,7 @@ internal sealed class VideoRecorder : IDisposable
         }
 
         _maxHeight = maxHeight;
+        _latestEnd = RecordingClock.Now + (long)(longest.TotalSeconds * RecordingClock.PerSecond);
         _sender!.TakeStatistics();
         _path = path;
         _announced = false;
@@ -237,7 +240,13 @@ internal sealed class VideoRecorder : IDisposable
                 if (!TrySize(backBuffer, _maxHeight, out _width, out _height))
                     return;
 
-                _sender!.Send(new Message { Kind = MessageKind.Start, Width = _width, Height = _height }, _path!);
+                _sender!.Send(new Message
+                {
+                    Kind = MessageKind.Start,
+                    Width = _width,
+                    Height = _height,
+                    HoldUntil = _latestEnd,
+                }, _path!);
                 _announced = true;
             }
 

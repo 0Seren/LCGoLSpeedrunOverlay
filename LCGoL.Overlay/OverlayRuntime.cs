@@ -208,7 +208,7 @@ internal sealed class OverlayRuntime : IDeviceListener
 
             _recording.Longest = plan.Longest;
             _folderLimit = plan.FolderLimit;
-            _video.Start(new VideoLibrary(Recordings.Folder(_settings.Current)).NewWorkingPath(), plan.Height);
+            _video.Start(new VideoLibrary(Recordings.Folder(_settings.Current)).NewWorkingPath(), plan.Height, plan.Longest);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -255,7 +255,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         // The smoke test has no game to start a level with.
         if (_recordingTest is { } path)
         {
-            _video.Start(path, 1080);
+            _video.Start(path, 1080, TimeSpan.FromMinutes(20));
             _recordingTest = null;
             _testing = true;
         }

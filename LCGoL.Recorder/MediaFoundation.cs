@@ -75,6 +75,23 @@ internal static unsafe partial class MediaFoundation
     public static void Set(nint attributes, Guid key, Guid value) =>
         Com.Check(((delegate* unmanaged<nint, Guid*, Guid*, int>)Com.Method(attributes, 24))(attributes, &key, &value), "SetGUID");
 
+    /// <summary>The start of MF_SINK_WRITER_STATISTICS, with room for the rest of it.</summary>
+    [StructLayout(LayoutKind.Sequential, Size = 112)]
+    private struct Statistics
+    {
+        public uint Size;
+        public long LastReceived;
+        public long LastEncoded;
+    }
+
+    /// <summary>How much given to a stream has yet to be encoded, as a length of time.</summary>
+    public static long Waiting(nint writer, uint stream)
+    {
+        var statistics = new Statistics { Size = (uint)sizeof(Statistics) };
+        Com.Check(((delegate* unmanaged<nint, uint, Statistics*, int>)Com.Method(writer, 13))(writer, stream, &statistics), "GetStatistics");
+        return statistics.LastReceived - statistics.LastEncoded;
+    }
+
     /// <summary>A buffer holding a copy of the data. The caller releases it.</summary>
     public static nint Buffer(ReadOnlySpan<byte> data)
     {

@@ -69,6 +69,12 @@ internal sealed unsafe class Mp4Writer : IDisposable
 
     public long VideoEnd => _videoEnd;
 
+    /// <summary>
+    /// True if the encoder is a second behind. Pictures wait for it uncompressed, at 500 MB a second of video,
+    /// so it must be given no more until it has caught up.
+    /// </summary>
+    public bool IsBehind => _videoEnd > 0 && MF.Waiting(_writer, _video) > RecordingClock.PerSecond;
+
     public void WriteFrame(ReadOnlySpan<byte> pixels, long time)
     {
         // Left to itself, the encoder fills a gap with the picture that ends it, showing it too early.
@@ -94,13 +100,20 @@ internal sealed unsafe class Mp4Writer : IDisposable
         if (at < 0)
             return;
 
-        // Small differences are clock jitter; filling them would be heard as clicks.
-        if (at - _audioFrames > AudioRate / 50)
+        // Small differences are clock jitter; correcting them would be heard as clicks.
+        long early = at - _audioFrames;
+        if (early > AudioRate / 50)
             PadAudio(time);
+        else if (early < -AudioRate / 50)
+            sound = sound[(int)Math.Min(sound.Length, -early * AudioBlock)..]; // Silence has gone in its place.
 
         Write(sound);
     }
 
+    /// <summary>
+    /// Adds silence up to the given time. The sound must not fall far behind the pictures: they are held back,
+    /// uncompressed, until there is sound to go with them.
+    /// </summary>
     public void PadAudio(long until)
     {
         long missing = until * AudioRate / RecordingClock.PerSecond - _audioFrames;

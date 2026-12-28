@@ -182,3 +182,10 @@ After a failure in recording (review of PR #18): only a video that was completed
 not end the recorder; the overlay checks that the recorder's process is alive before each level; and frames
 waiting to be sent are called off, not waited for, before their memory is released. A lost device (tabbing
 out) skips frames and keeps the video. Only the recorder's side of this has been made to fail in a test.
+
+The MP4 writer never pushes back, so what it is given waits uncompressed (500 MB a second at 1080p60).
+Three things keep that small: a pause in the game is filled as it happens and not in one go afterwards;
+silence is written when there is no sound, because pictures wait for the sound that goes with them; and
+pictures are left out while the encoder is over a second behind. Measured with the recorder's own code: a
+20 second pause peaked at 2.4 GB before and 210 MB after. A process that plays nothing still delivers
+(silent) sound.

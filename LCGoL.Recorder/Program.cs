@@ -81,6 +81,10 @@ void Run(Inbox inbox, Recorder recorder, Process game, Task stop)
                 recorder.Handle(item.Message, item.Payload.AsSpan(0, item.Message.PayloadLength));
                 inbox.Recycle(item);
             }
+            else
+            {
+                recorder.FillPause(RecordingClock.Now);
+            }
 
             recorder.ReadAudio();
         }

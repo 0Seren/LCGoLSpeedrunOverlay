@@ -164,14 +164,15 @@ while streaming, may have been behind it. The first did not have it and is still
 Resets that skip the stand-in are now sent through it (`DeviceHooks.NewResetHook`), so that Steam hears of them. This can
 only be done while our overlay is in; the game and Steam alone would most likely loop as well, which was not tried.
 `OtherOverlay` in the smoke test behaves like Steam and failed in the same way before.
+Other programs' functions in the device's table are not hooked: they lead to a function that is, and one of them was unloaded
+under our hook in a review. Only Direct3D's own `Reset` is followed.
 
 Since then: each step of a reset is logged as it is taken; `RenderWatch` logs whose code the render thread is in when a
 reset takes over 5 s, and closes the game after 30 s to give the screen back; and our video memory is released as soon as
-showing a frame fails, not in the reset. `LCGoL.Overlay.SmokeTest <dll> --stuck` tries it with a reset that hangs.
-After the third freeze it also acts when the game hangs outside a reset, and logs the other threads that are in graphics code
-(`--stuck-frame`). Outside a reset the thread must be in the same place in graphics code ten seconds in a row, so a game that
-is only busy is left alone (`--busy`). The thread that decides never logs, takes a lock or starts a thread, and another does
-the reporting, because the stuck thread may hold any lock (`--stuck-loader`). Threads are read without stopping them: stopping one
+showing a frame fails, not in the reset. `build.ps1 -TestHangs` tries it with programs that hang on purpose.
+After the third freeze it also acts when the game hangs outside a reset, and logs the other threads that are in graphics code. Outside a reset the thread must be in the same place in graphics code ten seconds in a row, so a game that
+is only busy is left alone. The thread that decides never logs, takes a lock or starts a thread, and another does
+the reporting, because the stuck thread may hold any lock. If the reporter does not answer, a game outside a reset gets 60 seconds. Threads are read without stopping them: stopping one
 that collects garbage hung the process in a stress test. If the whole graphics system is stuck, closing the game may not help.
 
 ## Status

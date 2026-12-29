@@ -23,6 +23,12 @@ internal sealed unsafe class RenderWatch : IDisposable
     private const int SecondReport = 15;
     private const int GiveUp = 30;
 
+    /// <summary>
+    /// Outside a reset, when the reporter does not answer and so cannot say whether the game is stuck or busy. It being
+    /// stuck as well speaks for the first, but a disk that does not respond would do that too.
+    /// </summary>
+    private const int GiveUpUnanswered = 60;
+
     /// <summary>With no frames for this long the game is tabbed out of, or stuck.</summary>
     private const int NoFrames = 10;
 
@@ -134,7 +140,8 @@ internal sealed unsafe class RenderWatch : IDisposable
         {
             if (seconds == NoFrames)
                 Ask(Task.ReportWithOthers, $"No frame for {seconds} s, although the game has the screen.", activity);
-            else if (seconds >= GiveUp && (_samplesInSamePlace >= SamplesNeeded || _unanswered >= SamplesNeeded))
+            else if ((seconds >= GiveUp && _samplesInSamePlace >= SamplesNeeded)
+                     || (seconds >= GiveUpUnanswered && _unanswered >= SamplesNeeded))
                 CloseGame($"The game has been stuck for {seconds} s.", activity);
             else if (seconds > GiveUp - 2 * SamplesNeeded)
                 Ask(Task.Sample, "", activity);

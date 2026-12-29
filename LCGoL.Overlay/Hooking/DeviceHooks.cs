@@ -14,14 +14,14 @@ internal static unsafe partial class DeviceHooks
 {
     private static Detour? _endScene;
     private static Detour? _reset;
-    private static Detour? _newReset; // When the device's Reset is no longer that one.
-    private static bool _standInFirst;
+    private static Detour? _newReset; // Direct3D's own, if the device started with another.
     private static Detour? _devicePresent;
     private static Detour? _swapChainPresent;
     private static bool _seenDevice;
     private static bool _resetChanged, _newResetChanged;
     private static RenderWatch? _watch;
     private static nint _deviceReset; // The Reset the game's device had when we last looked.
+    private static nint _notFollowed; // One that was left alone, and said so once.
 
     [ThreadStatic]
     private static int _resetting; // One Reset may call the other; a reset must be handled once.
@@ -36,9 +36,8 @@ internal static unsafe partial class DeviceHooks
         // Present is hooked later, from the game's device, and again after every install.
         _devicePresent = _swapChainPresent = null;
         _newReset = null;
-        _standInFirst = false;
         _seenDevice = _resetChanged = _newResetChanged = false;
-        _deviceReset = 0;
+        _deviceReset = _notFollowed = 0;
 
         // The listener must be in place before the first hooked call can arrive, and Reset must be hooked before
         // anything is drawn: a reset fails unless we have released our video memory first.
@@ -127,33 +126,36 @@ internal static unsafe partial class DeviceHooks
             return;
 
         _deviceReset = reset;
-        if (reset == _reset!.Target || reset == _newReset?.Target)
+        if (reset == _reset!.Target || reset == _newReset?.Target || reset == _notFollowed)
             return;
 
+        // Direct3D has only the one. A second would be new to us, and there is no third hook for it.
+        if (_newReset is not null && IsDirect3D(CodeAddress.Describe(reset)))
+        {
+            _notFollowed = reset;
+            Log.Write($"The device's Reset has changed again, to {CodeAddress.Describe(reset)}. It is not followed.");
+            return;
+        }
+
         var (from, to) = (CodeAddress.Describe(_reset.Target), CodeAddress.Describe(reset));
-        // If Direct3D's own function has come in place of a stand-in, calls go by way of the stand-in as before.
-        // Otherwise it is another program's wrapper, which will call what we hooked.
-        Detour? hook = null;
+
+        // Another program's function is left alone: it calls the one that was there, which leads to a hook of ours. Hooking it
+        // would mean giving up one that is needed, and its memory may go away with the program.
+        if (!IsDirect3D(to))
+        {
+            _notFollowed = reset;
+            Log.Write($"The device's Reset has changed to {to ?? "code that is in no file"}. That is fine if it passes calls on.");
+            return;
+        }
+
         try
         {
-            Hook(ref hook, reset, _newResetHook);
-
-            // If this is not the first change, the last one is given up. Both would share one hook function.
-            if (_newReset?.Disable() == false)
-            {
-                hook!.Disable();
-                Log.Write($"The device's Reset has changed again, to {to}. It cannot be followed, as another hook sits on the last one.");
-                return;
-            }
-
-            _newReset = hook;
-            _newResetChanged = false;
-            _standInFirst = IsDirect3D(to) && !IsDirect3D(from);
-            Log.Write($"The device's Reset has changed from {from} to {to}. Both are hooked" +
-                      (_standInFirst ? ", and resets go through the first as well." : "."));
+            Hook(ref _newReset, reset, _newResetHook);
+            Log.Write($"The device's Reset has changed from {from} to {to}. Both are hooked, and resets go through the first as well.");
         }
         catch (InvalidOperationException e)
         {
+            _newReset = null;
             Log.Write($"The device's Reset has changed from {from} to {to}, which cannot be hooked: {e.Message}");
         }
     }
@@ -178,6 +180,10 @@ internal static unsafe partial class DeviceHooks
         {
             Log.Write($"Another program has hooked Reset on top of ours: {Detour.Destination(hook.Target)}. " +
                       "That is fine if it passes calls on.");
+        }
+        else if (!Detour.Exists(hook.Target))
+        {
+            Log.Write("The Reset we hooked has gone, with the program it belonged to.");
         }
         else
         {
@@ -289,13 +295,18 @@ internal static unsafe partial class DeviceHooks
         return _resetting > 0 ? Call(next, device, presentParameters) : ResetDevice(next, device, presentParameters);
     }
 
-    // The one it has had since, if that changed. One of the two may lead to the other.
+    // Direct3D's own, when the device started with a stand-in. Whoever hooked the stand-in must hear of this too, so the
+    // call goes there first, and the stand-in leads back here.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int NewResetHook(nint device, nint presentParameters)
     {
         nint next = _newReset!.Trampoline;
-        return _resetting > 0 ? Call(next, device, presentParameters)
-            : ResetDevice(_standInFirst ? _reset!.Target : next, device, presentParameters);
+        if (_resetting > 0)
+            return Call(next, device, presentParameters);
+
+        // It may have been another program's, and gone with it.
+        bool standInExists = Detour.Exists(_reset!.Target);
+        return ResetDevice(standInExists ? _reset.Target : next, device, presentParameters);
     }
 
     private static int Call(nint reset, nint device, nint presentParameters) =>

@@ -4,6 +4,8 @@ param(
     [string] $Output = (Join-Path $PSScriptRoot 'bin'),
     # The smoke test needs a graphics card and the DirectX 9 extras, which build servers lack.
     [switch] $SkipSmokeTest,
+    # Also has programs hang on purpose, to test that the overlay closes them. Takes a minute more.
+    [switch] $TestHangs,
     # For a release: v1.2.3 or v1.2.3-beta.4. Also writes the file LiveSplit looks at for updates.
     [string] $Tag
 )
@@ -95,4 +97,8 @@ if ($SkipSmokeTest) {
     $result = $LASTEXITCODE
     Remove-Item $copy -Recurse -Force -ErrorAction Ignore
     if ($result -ne 0) { Write-Error 'The smoke test failed as a new program.' -ErrorAction Continue; exit $result }
+
+    if ($TestHangs) {
+        Invoke-Dotnet run --project (Join-Path $PSScriptRoot 'LCGoL.Overlay.SmokeTest') -c Release -- $overlay --hangs
+    }
 }

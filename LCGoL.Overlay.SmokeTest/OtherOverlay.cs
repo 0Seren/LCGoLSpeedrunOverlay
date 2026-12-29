@@ -9,7 +9,7 @@ namespace LCGoL.Overlay.SmokeTest;
 /// Behaves as Steam's overlay does: hooks the Reset the device has at the start, holds video memory, and lets go of it
 /// only when that hook is called. If it is not, every reset fails.
 /// </summary>
-internal static unsafe class OtherOverlay
+internal static unsafe partial class OtherOverlay
 {
     private static Detour? _reset;
     private static nint _videoMemory;
@@ -26,6 +26,7 @@ internal static unsafe class OtherOverlay
 
     private static Func<nint>? _create;
     private static nint _wrapped;
+    private static nint _wrapper;
 
     /// <summary>The start of the device's Reset, to put back later with <see cref="PutBack"/>.</summary>
     public static (nint Function, long Start) Remember(TestDevice device) => (device.Function(16), *(long*)device.Function(16));
@@ -39,16 +40,40 @@ internal static unsafe class OtherOverlay
         Native.FlushInstructionCache(Native.GetCurrentProcess(), saved.Function, sizeof(long));
     }
 
-    /// <summary>Puts a function of our own in the device's table, which calls the one that was there.</summary>
+    /// <summary>
+    /// Puts a function of another program in the device's table, which calls the one that was there. It is machine code, to
+    /// start as a compiled function does and to be able to go away.
+    /// </summary>
     public static void Wrap(TestDevice device)
     {
         _wrapped = device.Function(16);
-        device.SetFunction(16, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&Wrapper);
+        _wrapper = Native.VirtualAlloc(0, 4096, Native.MemCommitReserve, Native.PageExecuteReadWrite);
+        ReadOnlySpan<byte> code =
+        [
+            0x55, 0x8B, 0xEC,       // push ebp; mov ebp, esp
+            0x83, 0xEC, 0x08,       // sub esp, 8
+            0xFF, 0x75, 0x0C,       // push [parameters]
+            0xFF, 0x75, 0x08,       // push [device]
+            0xB8, 0, 0, 0, 0,       // mov eax, the wrapped function
+            0xFF, 0xD0,             // call eax
+            0xC9, 0xC2, 0x08, 0x00, // leave; ret 8
+        ];
+        code.CopyTo(new Span<byte>((void*)_wrapper, code.Length));
+        *(nint*)(_wrapper + 13) = _wrapped;
+        device.SetFunction(16, _wrapper);
     }
 
-    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int Wrapper(nint device, nint parameters) =>
-        ((delegate* unmanaged[Stdcall]<nint, nint, int>)_wrapped)(device, parameters);
+    /// <summary>Takes that function away again, and its memory with it.</summary>
+    public static void Unload(TestDevice device)
+    {
+        if (device.Function(16) == _wrapper)
+            device.SetFunction(16, _wrapped);
+
+        VirtualFree(_wrapper, 0, 0x8000 /* release */);
+    }
+
+    [LibraryImport("kernel32")]
+    private static partial int VirtualFree(nint address, nint size, uint type);
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int Reset(nint device, nint parameters)

@@ -341,7 +341,14 @@ internal sealed class OverlayRuntime : IDeviceListener
         Log.Write("The game has lost the screen. Our video memory is released.");
     }
 
-    public void OnAfterReset() => _lost = false;
+    public void OnScreenBack()
+    {
+        if (!_lost)
+            return;
+
+        _lost = false;
+        Log.Write("The game has the screen again.");
+    }
 
     public void OnBeforeReset()
     {

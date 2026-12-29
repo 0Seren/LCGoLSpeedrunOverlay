@@ -14,12 +14,17 @@ internal static unsafe partial class DeviceHooks
 {
     private static Detour? _endScene;
     private static Detour? _reset;
+    private static Detour? _newReset; // When the device's Reset is no longer that one.
+    private static bool _standInFirst;
     private static Detour? _devicePresent;
     private static Detour? _swapChainPresent;
     private static bool _seenDevice;
     private static bool _resetChanged;
     private static RenderWatch? _watch;
     private static nint _deviceReset; // The Reset the game's device had when we last looked.
+
+    [ThreadStatic]
+    private static int _resetting; // One Reset may call the other; a reset must be handled once.
 
     [ThreadStatic]
     private static int _presenting; // One Present may call the other; a frame must be seen once.
@@ -30,6 +35,8 @@ internal static unsafe partial class DeviceHooks
         var (endScene, reset) = FindFunctions();
         // Present is hooked later, from the game's device, and again after every install.
         _devicePresent = _swapChainPresent = null;
+        _newReset = null;
+        _standInFirst = false;
         _seenDevice = _resetChanged = false;
         _deviceReset = 0;
 
@@ -43,10 +50,8 @@ internal static unsafe partial class DeviceHooks
         Log.Write("Hooks installed.");
     }
 
-    private static void HookReset(nint function) => HookReset(ref _reset, function);
-
-    private static void HookReset(ref Detour? hook, nint function) =>
-        Hook(ref hook, function, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&ResetHook);
+    private static void HookReset(nint function) =>
+        Hook(ref _reset, function, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&ResetHook);
 
     /// <exception cref="InvalidOperationException">The function could not be hooked.</exception>
     private static void Hook(ref Detour? hook, nint function, nint replacement)
@@ -71,7 +76,7 @@ internal static unsafe partial class DeviceHooks
         _listener = null;
         _watch?.Dispose();
         _watch = null;
-        bool restored = (_endScene?.Disable() ?? true) & (_reset?.Disable() ?? true)
+        bool restored = (_endScene?.Disable() ?? true) & (_reset?.Disable() ?? true) & (_newReset?.Disable() ?? true)
                         & (_devicePresent?.Disable() ?? true) & (_swapChainPresent?.Disable() ?? true);
         Log.Write(restored ? "Hooks removed." : "Hooks disabled, but left in place because another hook sits on top.");
     }
@@ -106,9 +111,14 @@ internal static unsafe partial class DeviceHooks
     }
 
     /// <summary>
-    /// Makes sure that the function we hooked is the one the game's own device uses. That can change: the first time
-    /// a program runs, Windows gives its device a Reset from apphelp.dll, and takes it away after the first frame.
+    /// Makes sure that we hear of a reset when the device's Reset is no longer the function we hooked.
     /// </summary>
+    /// <remarks>
+    /// The first time Windows runs a program (and again after the PC was reset with it open) the device gets a stand-in
+    /// from apphelp.dll. That goes once anything uses a Direct3D state block, which rebuilds the device's function table.
+    /// Steam's overlay has hooked the stand-in by then. If it is not told of a reset it keeps its video memory, every
+    /// reset fails, and the game makes a new device over and over.
+    /// </remarks>
     private static void FollowReset(Device9 device)
     {
         nint reset = Com.Method(device.Pointer, (int)Slot.Reset);
@@ -116,33 +126,33 @@ internal static unsafe partial class DeviceHooks
             return;
 
         _deviceReset = reset;
-        if (reset == _reset!.Target)
+        if (reset == _reset!.Target || reset == _newReset?.Target)
             return;
 
-        // It may be another program's wrapper round the function we hooked. Our hook works then, so it is only
-        // given up once the other one is in place.
-        Log.Write($"The game's device has another Reset, 0x{reset:X8} and not 0x{_reset.Target:X8}. Hooking that one.");
-        Detour? moved = null;
+        var (from, to) = (CodeAddress.Describe(_reset.Target), CodeAddress.Describe(reset));
+        if (_newReset is not null)
+        {
+            Log.Write($"The device's Reset has changed again, to {to}. It is not followed.");
+            return;
+        }
+
+        // If Direct3D's own function has come in place of a stand-in, calls go by way of the stand-in as before.
+        // Otherwise it is another program's wrapper, which will call what we hooked.
+        _standInFirst = IsDirect3D(to) && !IsDirect3D(from);
         try
         {
-            HookReset(ref moved, reset);
+            Hook(ref _newReset, reset, (nint)(delegate* unmanaged[Stdcall]<nint, nint, int>)&NewResetHook);
+            Log.Write($"The device's Reset has changed from {from} to {to}. Both are hooked" +
+                      (_standInFirst ? ", and resets go through the first as well." : "."));
         }
         catch (InvalidOperationException e)
         {
-            Log.Write($"Keeping the first Reset hook: {e.Message}");
-            return;
+            _newReset = null;
+            Log.Write($"The device's Reset has changed from {from} to {to}, which cannot be hooked: {e.Message}");
         }
-
-        if (_reset.Disable())
-        {
-            _reset = moved;
-            return;
-        }
-
-        // With both in place, the hook would call itself for ever.
-        moved!.Disable();
-        Log.Write("Keeping the first Reset hook, because another hook sits on top of it.");
     }
+
+    private static bool IsDirect3D(string? place) => place?.StartsWith("d3d9.dll", StringComparison.OrdinalIgnoreCase) == true;
 
     /// <summary>
     /// Notices another program changing Reset after us, without which a failing reset could not be explained. If our
@@ -248,6 +258,8 @@ internal static unsafe partial class DeviceHooks
         {
             if (Direct3DException.IsLost(result))
                 listener?.OnDeviceLost();
+            else if (result >= 0)
+                listener?.OnScreenBack();
         }
         catch (Exception e)
         {
@@ -257,9 +269,28 @@ internal static unsafe partial class DeviceHooks
         return result;
     }
 
-    // Each step is logged as it is taken. If the screen freezes, the log is all that is left to say how far it came.
+    // The function the device had at the start.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int ResetHook(nint device, nint presentParameters)
+    {
+        nint next = _reset!.Trampoline;
+        return _resetting > 0 ? Call(next, device, presentParameters) : ResetDevice(next, device, presentParameters);
+    }
+
+    // The one it has had since, if that changed. One of the two may lead to the other.
+    [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
+    private static int NewResetHook(nint device, nint presentParameters)
+    {
+        nint next = _newReset!.Trampoline;
+        return _resetting > 0 ? Call(next, device, presentParameters)
+            : ResetDevice(_standInFirst ? _reset!.Target : next, device, presentParameters);
+    }
+
+    private static int Call(nint reset, nint device, nint presentParameters) =>
+        ((delegate* unmanaged[Stdcall]<nint, nint, int>)reset)(device, presentParameters);
+
+    // Each step is logged as it is taken. If the screen freezes, the log is all that is left to say how far it came.
+    private static int ResetDevice(nint next, nint device, nint presentParameters)
     {
         // A removed overlay that is still passing calls through stays quiet.
         var listener = _listener;
@@ -286,7 +317,17 @@ internal static unsafe partial class DeviceHooks
         }
 
         // The game gets the real result: it retries a reset that fails while it is in the background.
-        int hr = ((delegate* unmanaged[Stdcall]<nint, nint, int>)_reset!.Trampoline)(device, presentParameters);
+        int hr;
+        _resetting++;
+        try
+        {
+            hr = Call(next, device, presentParameters);
+        }
+        finally
+        {
+            _resetting--;
+        }
+
         if (listener is null)
             return hr;
 
@@ -295,7 +336,7 @@ internal static unsafe partial class DeviceHooks
         try
         {
             if (hr >= 0)
-                listener.OnAfterReset();
+                listener.OnScreenBack();
         }
         catch (Exception e)
         {

@@ -11,7 +11,7 @@ internal interface IDeviceListener
     void OnPresent();
 
     /// <summary>
-    /// The game has lost the screen, as when it is tabbed out of. Nothing can be drawn until it has reset the device.
+    /// The game has lost the screen, as when it is tabbed out of. Nothing can be drawn until <see cref="OnScreenBack"/>.
     /// May be called more than once.
     /// </summary>
     void OnDeviceLost();
@@ -19,8 +19,11 @@ internal interface IDeviceListener
     /// <summary>Everything held in video memory must be released here, or the reset fails.</summary>
     void OnBeforeReset();
 
-    /// <summary>The device has been reset and can be drawn on again.</summary>
-    void OnAfterReset();
+    /// <summary>
+    /// The device can be drawn on: it has been reset, or a frame was shown. The second is how a new device is noticed,
+    /// which the game makes when it cannot reset the one it has. Called on every frame.
+    /// </summary>
+    void OnScreenBack();
 
     void OnError(Exception error);
 }

@@ -17,6 +17,7 @@ File.WriteAllText(Path.Combine(data, "settings.json"), """{"ShowLevelTime":true,
 Environment.SetEnvironmentVariable("LCGOL_OVERLAY_DATA", data);
 
 using var device = new TestDevice(1920, 1080);
+OtherOverlay.Install(device); // Before the overlay, as Steam is.
 using var overlay = new OverlayLibrary(Path.GetFullPath(args[0]));
 
 // A pixel on the top edge of the status panel.
@@ -43,7 +44,9 @@ for (int round = 1; round <= 2; round++)
     if (args.Length > 1 && !args[1].StartsWith('-'))
         device.SaveBackBuffer(Path.GetFullPath(args[1]));
 
+    int seen = OtherOverlay.ResetsSeen;
     Check($"round {round}: device resets", device.Reset());
+    Check($"round {round}: the other overlay was told", OtherOverlay.ResetsSeen == seen + 1);
     device.RunFrames(TimeSpan.FromMilliseconds(200));
     Check($"round {round}: draws after reset", Drawn());
 
@@ -72,6 +75,13 @@ FakeDriver.ScreenIsLost = false;
 Check("tabbed out: device resets", device.Reset());
 device.RunFrames(TimeSpan.FromMilliseconds(200));
 Check("tabbed out: draws again", Drawn());
+
+// A game that cannot reset its device makes a new one, and then frames are shown again without a reset.
+FakeDriver.ScreenIsLost = true;
+device.RunFrames(TimeSpan.FromMilliseconds(200));
+FakeDriver.ScreenIsLost = false;
+device.RunFrames(TimeSpan.FromMilliseconds(200));
+Check("tabbed out: draws again without a reset", Drawn());
 overlay.Stop();
 device.RunFrames(TimeSpan.FromMilliseconds(200));
 

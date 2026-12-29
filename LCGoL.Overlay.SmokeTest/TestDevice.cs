@@ -52,6 +52,15 @@ internal sealed unsafe partial class TestDevice : IDisposable
     /// <summary>The address of one of the device's functions.</summary>
     public nint Function(int slot) => Method(_device, slot);
 
+    /// <summary>A small surface in video memory, which a reset fails for as long as it exists.</summary>
+    public nint CreateRenderTarget()
+    {
+        nint surface = 0;
+        ((delegate* unmanaged[Stdcall]<nint, int, int, uint, uint, uint, int, nint*, nint, int>)Method(_device, 28))(
+            _device, 64, 64, Format, 0, 0, 0, &surface, 0);
+        return surface;
+    }
+
     public void RunFrames(TimeSpan duration)
     {
         var elapsed = Stopwatch.StartNew();
@@ -117,5 +126,5 @@ internal sealed unsafe partial class TestDevice : IDisposable
 
     private static nint Method(nint comObject, int slot) => (*(nint**)comObject)[slot];
 
-    private static void Release(nint comObject) => ((delegate* unmanaged[Stdcall]<nint, uint>)Method(comObject, 2))(comObject);
+    public static void Release(nint comObject) => ((delegate* unmanaged[Stdcall]<nint, uint>)Method(comObject, 2))(comObject);
 }

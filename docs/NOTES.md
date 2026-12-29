@@ -144,6 +144,15 @@ in a level being recorded, once in the main menu. What the logs showed:
 - In common: OBS streaming (five NVENC encoders with Enhanced Broadcasting) with Game Capture, Steam's overlay and ours,
   hardware GPU scheduling on. Tabbing out while streaming also worked twice. Never tried: streaming without our overlay.
 
+A third time, with a test version and without OBS, the game kept appearing and disappearing instead: every reset failed
+with `D3DERR_INVALIDCALL` and the game made a new device each time. After a hard reset Windows takes the game for one it
+has never run, so the device starts with the stand-in `Reset` from `apphelp.dll`. Steam hooks that, it is swapped out, and
+Steam is then never told of a reset and keeps its video memory. The second freeze had the same swap, so the same loop,
+while streaming, may have been behind it. The first did not have it and is still not explained.
+Resets that skip the stand-in are now sent through it (`DeviceHooks.NewResetHook`), so that Steam hears of them. This can
+only be done while our overlay is in; the game and Steam alone would most likely loop as well, which was not tried.
+`OtherOverlay` in the smoke test behaves like Steam and failed in the same way before.
+
 Since then: each step of a reset is logged as it is taken; `RenderWatch` logs whose code the render thread is in when a
 reset takes over 5 s, and closes the game after 30 s to give the screen back; and our video memory is released as soon as
 showing a frame fails, not in the reset. `LCGoL.Overlay.SmokeTest <dll> --stuck` tries it with a reset that hangs.
@@ -188,7 +197,8 @@ The smoke test's device reset failed twice in a row on 25 December 2026, then pa
 no change to the overlay. The cause was found on 28 December: the first time Windows runs a program, its device's
 `Reset` is a function in `apphelp.dll`, and once the overlay is in, Direct3D's own is put back after the first frame. Our
 hook was then on a function no longer used, so the fonts were still held at the next reset (`D3DERR_INVALIDCALL`). The
-device's `Reset` is now looked at on every frame. `Present` and `EndScene` are not swapped. `build.ps1` also runs the
+device's `Reset` is now looked at on every frame. `Present` and `EndScene` are not swapped. (Later: what puts it back is
+any use of a state block, by the game, Steam or our text, because that rebuilds the device's function table.) `build.ps1` also runs the
 smoke test as a program Windows has not seen; running the same copy again always passes.
 
 While looking, two more were fixed: a hook that another program got in the way of was silently absent, and is now tried

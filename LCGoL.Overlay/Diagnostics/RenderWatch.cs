@@ -61,8 +61,9 @@ internal sealed unsafe class RenderWatch : IDisposable
     private volatile bool _inReset;
     private volatile bool _lost;
     private volatile string _stage = "";
-    private volatile int _unanswered;
+    private volatile int _waiting; // Requests the reporter has not dealt with yet.
     private volatile int _samplesInSamePlace;
+    private int _silentFor; // Seconds in a row that there were some. For the watch only.
 
     public RenderWatch()
     {
@@ -121,6 +122,7 @@ internal sealed unsafe class RenderWatch : IDisposable
 
     private void Judge(int seconds, int activity)
     {
+        _silentFor = _waiting > 0 ? _silentFor + 1 : 0;
         if (_inReset)
         {
             var what = $"The reset has been stuck for {seconds} s, {_stage}.";
@@ -141,16 +143,16 @@ internal sealed unsafe class RenderWatch : IDisposable
             if (seconds == NoFrames)
                 Ask(Task.ReportWithOthers, $"No frame for {seconds} s, although the game has the screen.", activity);
             else if ((seconds >= GiveUp && _samplesInSamePlace >= SamplesNeeded)
-                     || (seconds >= GiveUpUnanswered && _unanswered >= SamplesNeeded))
+                     || (seconds >= GiveUpUnanswered && _silentFor >= SamplesNeeded))
                 CloseGame($"The game has been stuck for {seconds} s.", activity);
-            else if (seconds > GiveUp - 2 * SamplesNeeded)
-                Ask(Task.Sample, "", activity);
+            else if (seconds > GiveUp - 2 * SamplesNeeded && _waiting == 0)
+                Ask(Task.Sample, "", activity); // Never two at once: taken together, they would say nothing about time.
         }
     }
 
     private void Ask(Task task, string what, int activity)
     {
-        Interlocked.Increment(ref _unanswered);
+        Interlocked.Increment(ref _waiting);
         _requests.Enqueue(new Request(task, what, activity));
         _asked.Set();
     }
@@ -193,7 +195,7 @@ internal sealed unsafe class RenderWatch : IDisposable
                     Log.Write($"The render watch could not report: {e.Message}");
                 }
 
-                Interlocked.Exchange(ref _unanswered, 0);
+                Interlocked.Decrement(ref _waiting);
             }
         }
     }

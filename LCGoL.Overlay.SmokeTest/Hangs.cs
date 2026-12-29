@@ -15,10 +15,11 @@ internal static class Hangs
     public static int Run(string dll)
     {
         var root = Directory.CreateTempSubdirectory("lcgol-hangs").FullName;
-        bool passed = true;
-        Parallel.ForEach(["reset", "frame", "loader-lock", Busy], way => passed &= Try(way, dll, Path.Combine(root, way)));
+        string[] ways = ["reset", "frame", "loader-lock", Busy];
+        var passed = new bool[ways.Length];
+        Parallel.For(0, ways.Length, i => passed[i] = Try(ways[i], dll, Path.Combine(root, ways[i])));
         Directory.Delete(root, recursive: true);
-        return passed ? 0 : 1;
+        return Array.TrueForAll(passed, ok => ok) ? 0 : 1;
     }
 
     private static bool Try(string way, string dll, string temp)

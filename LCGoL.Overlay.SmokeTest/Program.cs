@@ -34,7 +34,7 @@ if (Option(Hangs.Option) is { } way)
 
 // A pixel on the top edge of the status panel.
 const int x = 1200, y = 989;
-bool passed = true;
+bool passed = true, found = false;
 
 void Check(string what, bool ok)
 {
@@ -53,6 +53,7 @@ void Case(string name, Action test)
     if (Option("--only") is { } only && only != name)
         return;
 
+    found = true;
     test();
     overlay.Stop();
     Frames(200);
@@ -155,6 +156,9 @@ Case("tabbed-out", () =>
     Frames(200);
     Check("tabbed out: draws again without a reset", Drawn());
 });
+
+if (!found)
+    Check($"there is a case called {Option("--only")}", false);
 
 // Recording, through the real hooks and recorder.
 if (Option("--recorder") is { } recorderPath)

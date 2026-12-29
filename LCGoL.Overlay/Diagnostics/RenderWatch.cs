@@ -63,6 +63,7 @@ internal sealed unsafe class RenderWatch : IDisposable
     private volatile string _stage = "";
     private volatile int _waiting; // Requests the reporter has not dealt with yet.
     private volatile int _samplesInSamePlace;
+    private volatile int _sampledActivity; // Which wait those are from. An earlier one says nothing about this.
     private int _silentFor; // Seconds in a row that there were some. For the watch only.
 
     public RenderWatch()
@@ -142,7 +143,7 @@ internal sealed unsafe class RenderWatch : IDisposable
         {
             if (seconds == NoFrames)
                 Ask(Task.ReportWithOthers, $"No frame for {seconds} s, although the game has the screen.", activity);
-            else if ((seconds >= GiveUp && _samplesInSamePlace >= SamplesNeeded)
+            else if ((seconds >= GiveUp && _sampledActivity == activity && _samplesInSamePlace >= SamplesNeeded)
                      || (seconds >= GiveUpUnanswered && _silentFor >= SamplesNeeded))
                 CloseGame($"The game has been stuck for {seconds} s.", activity);
             else if (seconds > GiveUp - 2 * SamplesNeeded && _waiting == 0)
@@ -169,7 +170,6 @@ internal sealed unsafe class RenderWatch : IDisposable
         using var stacks = new ThreadStack();
         WarmUp(stacks);
         var place = "";
-        int activity = 0;
         while (WaitHandle.WaitAny([_stop, _asked]) != 0)
         {
             while (_requests.TryDequeue(out var request))
@@ -181,9 +181,10 @@ internal sealed unsafe class RenderWatch : IDisposable
                         // Counts how often in a row the thread is in the same place, during one and the same wait.
                         var frames = stacks.Read(_renderThread);
                         var now = string.Join(" < ", frames.Take(FramesCompared));
-                        bool same = now == place && request.Activity == activity && frames.Any(IsGraphics);
+                        bool same = now == place && request.Activity == _sampledActivity && frames.Any(IsGraphics);
                         _samplesInSamePlace = same ? _samplesInSamePlace + 1 : 0;
-                        (place, activity) = (now, request.Activity);
+                        _sampledActivity = request.Activity; // After the count, so that an old one is never taken for new.
+                        place = now;
                     }
                     else
                     {

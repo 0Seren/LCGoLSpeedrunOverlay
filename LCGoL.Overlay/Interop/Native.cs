@@ -2,6 +2,19 @@ using System.Runtime.InteropServices;
 
 namespace LCGoL.Overlay.Interop;
 
+/// <summary>MEMORY_BASIC_INFORMATION in a 32-bit process.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct MemoryInformation
+{
+    public nint BaseAddress;
+    public nint AllocationBase;
+    public uint AllocationProtect;
+    public nint RegionSize;
+    public uint State;
+    public uint Protect;
+    public uint Type;
+}
+
 internal static unsafe partial class Native
 {
     public const uint PageExecuteReadWrite = 0x40;
@@ -30,6 +43,24 @@ internal static unsafe partial class Native
 
     [LibraryImport("user32")]
     public static partial nint GetDesktopWindow();
+
+    [LibraryImport("kernel32")]
+    public static partial int GetCurrentThreadId();
+
+    [LibraryImport("kernel32")]
+    public static partial nint VirtualQuery(nint address, MemoryInformation* information, nint size);
+
+    [LibraryImport("kernel32")]
+    public static partial int K32GetMappedFileNameW(nint process, nint address, char* name, int capacity);
+
+    [LibraryImport("kernel32")]
+    public static partial nint OpenThread(uint access, int inherit, int threadId);
+
+    [LibraryImport("kernel32")]
+    public static partial int CloseHandle(nint handle);
+
+    [LibraryImport("kernel32")]
+    public static partial int GetThreadContext(nint thread, byte* context);
 
     /// <summary>Reads our own process memory, returning false instead of crashing the game on a bad address.</summary>
     public static bool TryRead(nint address, Span<byte> buffer)

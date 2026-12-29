@@ -143,5 +143,7 @@ internal sealed unsafe class FrameCopier : IDisposable
 internal sealed class Direct3DException(string what, int result) : Exception($"{what} failed: 0x{result:X8}")
 {
     /// <summary>The game has lost the screen, as when it is tabbed out of. It resets the device on its return.</summary>
-    public bool IsDeviceLost => (uint)result is 0x88760868 or 0x88760869; // D3DERR_DEVICELOST, D3DERR_DEVICENOTRESET
+    public bool IsDeviceLost => IsLost(result);
+
+    public static bool IsLost(int result) => (uint)result is 0x88760868 or 0x88760869; // D3DERR_DEVICELOST, D3DERR_DEVICENOTRESET
 }

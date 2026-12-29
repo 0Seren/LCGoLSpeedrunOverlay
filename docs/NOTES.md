@@ -134,6 +134,47 @@ How LiveSplit 1.8.37 behaves (read in its source):
   "-" as such. The owner wants the LiveSplit integration to be version 2, so it starts at v2.0.0-beta.1.
   LiveSplit compares four numbers: v1.2.3-beta.4 is 1.2.3.4 and v1.2.3 is 1.2.3.1000 (`build.ps1 -Tag`).
 
+### The screen freezing on alt-tab while streaming (28 December 2026, cause not known)
+**Where it stands after a third freeze (19:19).** The owner tabbed in and out many times without OBS, with OBS idle (17 resets)
+and with OBS recording (10 resets), and all was well. Within 25 s of starting to stream, with the same steps, it froze
+again. This time every reset had succeeded: the game ran for 1.5 s and then the render thread waited in
+`IDirect3DDevice9::GetBackBuffer` for the lock of the device, called by us as the first thing in the frame. Another thread
+had that lock. We use Direct3D on the render thread only, so it was not one of ours; which one it was, is not known.
+Ctrl+Alt+Del, restarting the graphics driver and a short press of the power button did not help, only a hard reset.
+What sets streaming apart is OBS's Enhanced Broadcasting: five NVENC encoders at once, four of them scaling on the card, where
+recording used one. An OBS forum thread describes system freezes with Enhanced Broadcasting and hardware GPU scheduling
+(HAGS), which is on here too: https://obsproject.com/forum/threads/184509/ . Driver 610.88, OBS 33.0.3, RTX 5090.
+Not tried: streaming without Enhanced Broadcasting, without HAGS, with a newer driver, or without our overlay. So our overlay is not cleared.
+The sections below are from before this.
+
+Twice the owner tabbed out of the game while streaming with OBS and the screen froze until the PC was restarted: once
+in a level being recorded, once in the main menu. What the logs showed:
+- The first froze in the device reset on tabbing back in (18:30:01). OBS and Steam had both logged their part of it,
+  2 ms apart; the reset never returned to us. The second has no such line, so it is not known where it froze.
+- Windows went on: Discord wrote files 90 s later. No driver error, watchdog report or dump, which a graphics card that
+  stops answering leaves. So it looks like programs waiting for each other, but that is not proven.
+- In common: OBS streaming (five NVENC encoders with Enhanced Broadcasting) with Game Capture, Steam's overlay and ours,
+  hardware GPU scheduling on. Tabbing out while streaming also worked twice. Never tried: streaming without our overlay.
+
+A third time, with a test version and without OBS, the game kept appearing and disappearing instead: every reset failed
+with `D3DERR_INVALIDCALL` and the game made a new device each time. After a hard reset Windows takes the game for one it
+has never run, so the device starts with the stand-in `Reset` from `apphelp.dll`. Steam hooks that, it is swapped out, and
+Steam is then never told of a reset and keeps its video memory. The second freeze had the same swap, so the same loop,
+while streaming, may have been behind it. The first did not have it and is still not explained.
+Resets that skip the stand-in are now sent through it (`DeviceHooks.NewResetHook`), so that Steam hears of them. This can
+only be done while our overlay is in; the game and Steam alone would most likely loop as well, which was not tried.
+`OtherOverlay` in the smoke test behaves like Steam and failed in the same way before.
+Other programs' functions in the device's table are not hooked: they lead to a function that is, and one of them was unloaded
+under our hook in a review. Only Direct3D's own `Reset` is followed.
+
+Since then: each step of a reset is logged as it is taken; `RenderWatch` logs whose code the render thread is in when a
+reset takes over 5 s, and closes the game after 30 s to give the screen back; and our video memory is released as soon as
+showing a frame fails, not in the reset. `build.ps1 -TestHangs` tries it with programs that hang on purpose.
+After the third freeze it also acts when the game hangs outside a reset, and logs the other threads that are in graphics code. Outside a reset the thread must be in the same place in graphics code ten seconds in a row, so a game that
+is only busy is left alone. The thread that decides never logs, takes a lock or starts a thread, and another does
+the reporting, because the stuck thread may hold any lock. If the reporter does not answer, a game outside a reset gets 60 seconds. Threads are read without stopping them: stopping one
+that collects garbage hung the process in a stress test. If the whole graphics system is stuck, closing the game may not help.
+
 ## Status
 
 Verified in game: injection, hooks, VSync check, 60 FPS, alt-tab, game exit, the status panel, and the
@@ -173,7 +214,8 @@ The smoke test's device reset failed twice in a row on 25 December 2026, then pa
 no change to the overlay. The cause was found on 28 December: the first time Windows runs a program, its device's
 `Reset` is a function in `apphelp.dll`, and once the overlay is in, Direct3D's own is put back after the first frame. Our
 hook was then on a function no longer used, so the fonts were still held at the next reset (`D3DERR_INVALIDCALL`). The
-device's `Reset` is now looked at on every frame. `Present` and `EndScene` are not swapped. `build.ps1` also runs the
+device's `Reset` is now looked at on every frame. `Present` and `EndScene` are not swapped. (Later: what puts it back is
+any use of a state block, by the game, Steam or our text, because that rebuilds the device's function table.) `build.ps1` also runs the
 smoke test as a program Windows has not seen; running the same copy again always passes.
 
 While looking, two more were fixed: a hook that another program got in the way of was silently absent, and is now tried

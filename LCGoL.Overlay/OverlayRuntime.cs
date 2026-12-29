@@ -49,6 +49,7 @@ internal sealed class OverlayRuntime : IDeviceListener
 
     private GameSnapshot _game;
     private volatile bool _stopRequested;
+    private bool _lost; // The game does not have the screen.
 
     public OverlayRuntime()
     {
@@ -135,7 +136,8 @@ internal sealed class OverlayRuntime : IDeviceListener
 
         UpdateRecording(timerEvent, finished);
         UpdateFullRun();
-        _renderer.Draw(device, _tracker.State, _game);
+        if (!_lost)
+            _renderer.Draw(device, _tracker.State, _game);
 
         // To tell a pause of the game's own from one the overlay causes.
         var taken = Stopwatch.GetElapsedTime(started);
@@ -190,7 +192,7 @@ internal sealed class OverlayRuntime : IDeviceListener
         {
             _prepared = false;
         }
-        else if (!_prepared && !_recording.IsRecording && _settings.Current.RecordVideos)
+        else if (!_lost && !_prepared && !_recording.IsRecording && _settings.Current.RecordVideos)
         {
             _prepared = true;
             PrepareRecording();
@@ -281,7 +283,8 @@ internal sealed class OverlayRuntime : IDeviceListener
         }
 
         NotePause();
-        _video.Capture(_device);
+        if (!_lost)
+            _video.Capture(_device);
     }
 
     private int RecordingHeight()
@@ -321,6 +324,30 @@ internal sealed class OverlayRuntime : IDeviceListener
 
         if (_fullRuns.Observe(_fullRun, runEvent))
             _newBestSound.Play();
+    }
+
+    /// <summary>
+    /// Lets go of the video memory at once, and not only when the game is tabbed back into, so that nothing of ours is
+    /// left to do in the reset. It is created again when it is next needed.
+    /// </summary>
+    public void OnDeviceLost()
+    {
+        if (_lost)
+            return;
+
+        _lost = true;
+        _video.Release();
+        _renderer.Dispose();
+        Log.Write("The game has lost the screen. Our video memory is released.");
+    }
+
+    public void OnScreenBack()
+    {
+        if (!_lost)
+            return;
+
+        _lost = false;
+        Log.Write("The game has the screen again.");
     }
 
     public void OnBeforeReset()

@@ -7,4 +7,11 @@
     <SelfContained>true</SelfContained>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <!-- For hooks of our own, under those of the overlay being tested. -->
+  <ItemGroup>
+    <Compile Include="..\LCGoL.Overlay\Hooking\Detour.cs" LinkBase="Overlay" />
+    <Compile Include="..\LCGoL.Overlay\Diagnostics\CodeAddress.cs" LinkBase="Overlay" />
+    <Compile Include="..\LCGoL.Overlay\Interop\Native.cs" LinkBase="Overlay" />
+  </ItemGroup>
 </Project>

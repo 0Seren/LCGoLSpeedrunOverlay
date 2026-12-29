@@ -18,6 +18,9 @@ internal static unsafe class FakeDriver
     /// <summary>Frames are not shown, as another program has the screen.</summary>
     public static bool ScreenIsLost { get; set; }
 
+    /// <summary>Showing a frame never returns, as when the graphics hang during play.</summary>
+    public static bool PresentIsStuck { get; set; }
+
     /// <summary>A reset never returns, as when the screen froze.</summary>
     public static bool ResetIsStuck { get; set; }
 
@@ -30,9 +33,15 @@ internal static unsafe class FakeDriver
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
-    private static int Present(nint device, nint source, nint destination, nint window, nint region) => ScreenIsLost
-        ? DeviceLost
-        : ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)_present!.Trampoline)(device, source, destination, window, region);
+    private static int Present(nint device, nint source, nint destination, nint window, nint region)
+    {
+        if (PresentIsStuck)
+            Thread.Sleep(Timeout.Infinite);
+
+        return ScreenIsLost
+            ? DeviceLost
+            : ((delegate* unmanaged[Stdcall]<nint, nint, nint, nint, nint, int>)_present!.Trampoline)(device, source, destination, window, region);
+    }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvStdcall)])]
     private static int Reset(nint device, nint parameters)

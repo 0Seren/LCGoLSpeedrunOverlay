@@ -135,6 +135,18 @@ How LiveSplit 1.8.37 behaves (read in its source):
   LiveSplit compares four numbers: v1.2.3-beta.4 is 1.2.3.4 and v1.2.3 is 1.2.3.1000 (`build.ps1 -Tag`).
 
 ### The screen freezing on alt-tab while streaming (28 December 2026, cause not known)
+**Where it stands after a third freeze (19:19).** The owner tabbed in and out many times without OBS, with OBS idle (17 resets)
+and with OBS recording (10 resets), and all was well. Within 25 s of starting to stream, with the same steps, it froze
+again. This time every reset had succeeded: the game ran for 1.5 s and then the render thread waited in
+`IDirect3DDevice9::GetBackBuffer` for the lock of the device, called by us as the first thing in the frame. Another thread
+had that lock. We use Direct3D on the render thread only, so it was not one of ours; which one it was, is not known.
+Ctrl+Alt+Del, restarting the graphics driver and a short press of the power button did not help, only a hard reset.
+What sets streaming apart is OBS's Enhanced Broadcasting: five NVENC encoders at once, four of them scaling on the card, where
+recording used one. An OBS forum thread describes system freezes with Enhanced Broadcasting and hardware GPU scheduling
+(HAGS), which is on here too: https://obsproject.com/forum/threads/184509/ . Driver 610.88, OBS 33.0.3, RTX 5090.
+Not tried: streaming without Enhanced Broadcasting, without HAGS, with a newer driver, or without our overlay. So our overlay is not cleared.
+The sections below are from before this.
+
 Twice the owner tabbed out of the game while streaming with OBS and the screen froze until the PC was restarted: once
 in a level being recorded, once in the main menu. What the logs showed:
 - The first froze in the device reset on tabbing back in (18:30:01). OBS and Steam had both logged their part of it,
@@ -156,7 +168,8 @@ only be done while our overlay is in; the game and Steam alone would most likely
 Since then: each step of a reset is logged as it is taken; `RenderWatch` logs whose code the render thread is in when a
 reset takes over 5 s, and closes the game after 30 s to give the screen back; and our video memory is released as soon as
 showing a frame fails, not in the reset. `LCGoL.Overlay.SmokeTest <dll> --stuck` tries it with a reset that hangs.
-It has not been tried on a real freeze. If the whole graphics system is stuck, closing the game may not help.
+After the third freeze it also acts when the game hangs outside a reset, and logs the other threads that are in graphics code
+(`--stuck-frame`). If the whole graphics system is stuck, closing the game may not help.
 
 ## Status
 

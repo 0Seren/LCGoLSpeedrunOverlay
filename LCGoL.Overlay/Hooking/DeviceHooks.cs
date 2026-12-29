@@ -257,9 +257,15 @@ internal static unsafe partial class DeviceHooks
         try
         {
             if (Direct3DException.IsLost(result))
+            {
+                _watch?.ScreenIsLost(true);
                 listener?.OnDeviceLost();
+            }
             else if (result >= 0)
+            {
+                _watch?.ScreenIsLost(false);
                 listener?.OnScreenBack();
+            }
         }
         catch (Exception e)
         {
@@ -336,7 +342,10 @@ internal static unsafe partial class DeviceHooks
         try
         {
             if (hr >= 0)
+            {
+                watch?.ScreenIsLost(false);
                 listener.OnScreenBack();
+            }
         }
         catch (Exception e)
         {

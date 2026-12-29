@@ -1,6 +1,7 @@
 // Usage: LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> [screenshot.png] [--recorder <LCGoL.Recorder.exe>]
 //        LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> --stuck
-//        The second hangs in a reset. The overlay must end the program after half a minute, and say why in its log.
+//        LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> --stuck-frame
+//        These hang in a reset and in showing a frame. The overlay must end the program after half a minute, and say why in its log.
 // Checks that the hooks install, draw, survive a device reset, stop and start again.
 using System.Diagnostics;
 using LCGoL.Overlay.SmokeTest;
@@ -60,6 +61,13 @@ FakeDriver.Install(device);
 Check("tabbed out: starts", overlay.Start());
 device.RunFrames(TimeSpan.FromMilliseconds(500));
 Check("tabbed out: draws before", Drawn());
+
+if (args.Contains("--stuck-frame"))
+{
+    FakeDriver.PresentIsStuck = true;
+    device.RunFrames(TimeSpan.FromSeconds(1));
+    return 1; // Not reached.
+}
 
 if (args.Contains("--stuck"))
 {

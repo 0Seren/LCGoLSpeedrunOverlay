@@ -5,8 +5,8 @@ namespace LCGoL.Overlay.Diagnostics;
 
 /// <summary>
 /// Watches the game's render thread from another one. The screen has been seen to freeze for good in a device reset
-/// as the game was tabbed back into, with OBS and Steam hooked in too. This writes down whose code the thread is
-/// stuck in, and in the end closes the game, as nothing else gives the screen back short of restarting the PC.
+/// as the game was tabbed back into, with OBS and Steam hooked in too, and shortly after one. This writes down whose code
+/// the game's threads are stuck in, and in the end closes the game in the hope that this gives the screen back.
 /// </summary>
 internal sealed unsafe class RenderWatch : IDisposable
 {
@@ -23,6 +23,7 @@ internal sealed unsafe class RenderWatch : IDisposable
     private volatile int _renderThread;
     private volatile int _activity;
     private volatile bool _inReset;
+    private volatile bool _lost;
     private volatile string _stage = "";
 
     public RenderWatch()
@@ -37,6 +38,9 @@ internal sealed unsafe class RenderWatch : IDisposable
         _renderThread = Native.GetCurrentThreadId();
         _activity++;
     }
+
+    /// <summary>While the game does not have the screen, it is normal that it draws nothing.</summary>
+    public void ScreenIsLost(bool lost) => _lost = lost;
 
     /// <param name="stage">What the reset is doing now, for the log.</param>
     public void InReset(string stage)
@@ -66,30 +70,69 @@ internal sealed unsafe class RenderWatch : IDisposable
             }
 
             seconds++;
-            if (!_inReset)
+            if (!_inReset && _lost)
             {
                 if (seconds == NoFrames)
-                    Report($"No frame for {seconds} s, as when the game is tabbed out of.");
+                    Report($"No frame for {seconds} s, as the game is tabbed out of.");
+            }
+            else if (!_inReset)
+            {
+                if (seconds == NoFrames)
+                {
+                    Report($"No frame for {seconds} s, although the game has the screen.");
+                    ReportOtherThreads();
+                }
+                else if (seconds >= GiveUp && IsInGraphics(ThreadStack.Describe(_renderThread)))
+                {
+                    CloseGame($"The game has been stuck for {GiveUp} s.");
+                }
             }
             else if (seconds is FirstReport or SecondReport)
             {
                 Report($"The reset has been stuck for {seconds} s, {_stage}.");
+                if (seconds == SecondReport)
+                    ReportOtherThreads();
             }
             else if (seconds >= GiveUp)
             {
-                CloseGame();
+                CloseGame($"The reset has been stuck for {GiveUp} s, {_stage}.");
             }
+        }
+    }
+
+    /// <summary>
+    /// Whether a thread is in Direct3D, the graphics driver or one of our hooks, and so held up by graphics. A game that is
+    /// busy with something else, such as reading files, is left alone.
+    /// </summary>
+    private static bool IsInGraphics(string stack) =>
+        stack.Contains("d3d9.dll", StringComparison.OrdinalIgnoreCase)
+        || stack.Contains("nvd3dum", StringComparison.OrdinalIgnoreCase)
+        || stack.Contains("LCGoL.Overlay.dll", StringComparison.OrdinalIgnoreCase);
+
+    // If the render thread is waiting for a lock, one of these has it.
+    private void ReportOtherThreads()
+    {
+        using var game = System.Diagnostics.Process.GetCurrentProcess();
+        int self = Native.GetCurrentThreadId();
+        foreach (System.Diagnostics.ProcessThread thread in game.Threads)
+        {
+            if (thread.Id == self || thread.Id == _renderThread)
+                continue;
+
+            var stack = ThreadStack.Describe(thread.Id);
+            if (IsInGraphics(stack))
+                Log.Write($"  Thread {thread.Id} is in: {stack}");
         }
     }
 
     private void Report(string what) => Log.Write($"{what} The game's render thread is in: {ThreadStack.Describe(_renderThread)}");
 
-    private void CloseGame()
+    private void CloseGame(string why)
     {
         // On a thread of its own, because the log may be what is stuck, and the game must close all the same.
         var logging = new Thread(() =>
         {
-            Report($"The reset has been stuck for {GiveUp} s, {_stage}.");
+            Report(why);
             Log.Write("Closing the game, to give the screen back.");
         }) { IsBackground = true };
         logging.Start();

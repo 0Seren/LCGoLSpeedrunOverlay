@@ -48,9 +48,6 @@ internal static unsafe partial class Native
     public static partial int GetCurrentThreadId();
 
     [LibraryImport("kernel32")]
-    public static partial int TerminateProcess(nint process, uint exitCode);
-
-    [LibraryImport("kernel32")]
     public static partial nint VirtualQuery(nint address, MemoryInformation* information, nint size);
 
     [LibraryImport("kernel32")]
@@ -62,19 +59,8 @@ internal static unsafe partial class Native
     [LibraryImport("kernel32")]
     public static partial int CloseHandle(nint handle);
 
-    // These run while another thread is stopped. Without the attribute, a garbage collection starting at that
-    // moment would wait for the stopped thread, and we for the collection.
-    [LibraryImport("kernel32"), SuppressGCTransition]
-    public static partial uint SuspendThread(nint thread);
-
-    [LibraryImport("kernel32"), SuppressGCTransition]
-    public static partial uint ResumeThread(nint thread);
-
-    [LibraryImport("kernel32"), SuppressGCTransition]
+    [LibraryImport("kernel32")]
     public static partial int GetThreadContext(nint thread, byte* context);
-
-    [LibraryImport("kernel32", EntryPoint = "ReadProcessMemory"), SuppressGCTransition]
-    public static partial int ReadStopped(nint process, nint address, void* buffer, nint size, nint* read);
 
     /// <summary>Reads our own process memory, returning false instead of crashing the game on a bad address.</summary>
     public static bool TryRead(nint address, Span<byte> buffer)

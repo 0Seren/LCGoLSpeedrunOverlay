@@ -37,7 +37,7 @@ internal static unsafe class CodeAddress
             return false;
 
         // call rel32, or call through a register or memory (FF /2) in its various lengths.
-        return before[2] == 0xE8 || IsIndirectCall(5) || IsIndirectCall(4) || IsIndirectCall(1) || IsIndirectCall(0);
+        return before[2] == 0xE8 || IsIndirectCall(5) || IsIndirectCall(4) || IsIndirectCall(3) || IsIndirectCall(1) || IsIndirectCall(0);
 
         bool IsIndirectCall(int at) => before[at] == 0xFF && (before[at + 1] >> 3 & 7) == 2;
     }

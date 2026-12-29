@@ -1,7 +1,10 @@
 // Usage: LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> [screenshot.png] [--recorder <LCGoL.Recorder.exe>]
 //        LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> --stuck
 //        LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> --stuck-frame
-//        These hang in a reset and in showing a frame. The overlay must end the program after half a minute, and say why in its log.
+//        LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> --stuck-loader
+//        LCGoL.Overlay.SmokeTest <path to LCGoL.Overlay.dll> --busy
+//        The last works for 45 seconds without showing a frame, and must be left alone.
+//        The others hang in a reset, in showing a frame, and in a reset holding a lock of Windows. The overlay must end the program after half a minute, and say why in its log.
 // Checks that the hooks install, draw, survive a device reset, stop and start again.
 using System.Diagnostics;
 using LCGoL.Overlay.SmokeTest;
@@ -56,6 +59,25 @@ for (int round = 1; round <= 2; round++)
     Check($"round {round}: stops drawing", !Drawn());
 }
 
+// Another program takes our Reset hook away.
+var reset = OtherOverlay.Remember(device);
+overlay.Start();
+device.RunFrames(TimeSpan.FromMilliseconds(300));
+OtherOverlay.PutBack(reset);
+device.RunFrames(TimeSpan.FromMilliseconds(200));
+Check("hook removed: device resets", device.Reset());
+overlay.Stop();
+device.RunFrames(TimeSpan.FromMilliseconds(200));
+
+// Reset is replaced in the device's table, and then Direct3D's own is back: two changes in a program that is new to
+// Windows, and one otherwise.
+overlay.Start();
+OtherOverlay.Wrap(device);
+device.RunFrames(TimeSpan.FromMilliseconds(300));
+Check("wrapped and unwrapped: device resets", device.Reset());
+overlay.Stop();
+device.RunFrames(TimeSpan.FromMilliseconds(200));
+
 // Tabbing out, as far as it can be done without a full screen game: showing a frame fails until the next reset.
 FakeDriver.Install(device);
 Check("tabbed out: starts", overlay.Start());
@@ -69,8 +91,29 @@ if (args.Contains("--stuck-frame"))
     return 1; // Not reached.
 }
 
-if (args.Contains("--stuck"))
+if (args.Contains("--busy"))
 {
+    FakeDriver.BeforePresent = () =>
+    {
+        var working = Stopwatch.StartNew();
+        var file = new byte[1 << 20];
+        while (working.Elapsed < TimeSpan.FromSeconds(45))
+        {
+            using (var reading = File.OpenRead(Path.GetFullPath(args[0])))
+                reading.ReadExactly(file);
+            for (int i = 0; i < 200; i++)
+                TestDevice.Release(device.CreateRenderTarget());
+        }
+    };
+    device.RunFrames(TimeSpan.FromMilliseconds(500));
+    Check("busy: left alone", true);
+    overlay.Stop();
+    return passed ? 0 : 1;
+}
+
+if (args.Contains("--stuck") || args.Contains("--stuck-loader"))
+{
+    FakeDriver.HoldsLoaderLock = args.Contains("--stuck-loader");
     FakeDriver.ResetIsStuck = true;
     device.Reset();
     return 1; // Not reached.

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using LCGoL.Overlay.Interop;
 
 namespace LCGoL.Overlay.SmokeTest;
 
@@ -51,6 +52,18 @@ internal sealed unsafe partial class TestDevice : IDisposable
 
     /// <summary>The address of one of the device's functions.</summary>
     public nint Function(int slot) => Method(_device, slot);
+
+    /// <summary>
+    /// Puts another function in the device's table, as some programs do to hook it. Direct3D makes the table anew when a
+    /// state block is used, as the overlay's text does.
+    /// </summary>
+    public void SetFunction(int slot, nint function)
+    {
+        nint* entry = *(nint**)_device + slot;
+        Native.VirtualProtect((nint)entry, sizeof(nint), Native.PageExecuteReadWrite, out uint old);
+        *entry = function;
+        Native.VirtualProtect((nint)entry, sizeof(nint), old, out _);
+    }
 
     /// <summary>A small surface in video memory, which a reset fails for as long as it exists.</summary>
     public nint CreateRenderTarget()

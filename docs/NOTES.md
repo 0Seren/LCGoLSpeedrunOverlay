@@ -169,7 +169,10 @@ Since then: each step of a reset is logged as it is taken; `RenderWatch` logs wh
 reset takes over 5 s, and closes the game after 30 s to give the screen back; and our video memory is released as soon as
 showing a frame fails, not in the reset. `LCGoL.Overlay.SmokeTest <dll> --stuck` tries it with a reset that hangs.
 After the third freeze it also acts when the game hangs outside a reset, and logs the other threads that are in graphics code
-(`--stuck-frame`). If the whole graphics system is stuck, closing the game may not help.
+(`--stuck-frame`). Outside a reset the thread must be in the same place in graphics code ten seconds in a row, so a game that
+is only busy is left alone (`--busy`). The thread that decides never logs, takes a lock or starts a thread, and another does
+the reporting, because the stuck thread may hold any lock (`--stuck-loader`). Threads are read without stopping them: stopping one
+that collects garbage hung the process in a stress test. If the whole graphics system is stuck, closing the game may not help.
 
 ## Status
 

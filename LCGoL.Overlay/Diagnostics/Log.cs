@@ -17,7 +17,7 @@ internal static class Log
                 writer.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {message}");
             }
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Logging must never take the game down.
         }
